@@ -35,7 +35,7 @@ export default function (data) {
   const b = http.get(`${BASE}/api/alquileres`, h);
   check(a, { "equipos 200": (r) => r.status === 200 });
   check(b, { "alquileres 200": (r) => r.status === 200 });
-  sleep(0.5);
+  sleep(Number(__ENV.PAUSA || 0.1));
 }
 
 export function handleSummary(data) {

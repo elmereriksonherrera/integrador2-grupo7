@@ -12,18 +12,18 @@ OUT=${OUT:-evidencias}; mkdir -p "$OUT"
 DC="docker compose"
 SQL() { $DC exec -T mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -N -e "$0" 2>/dev/null' "$1"; }
 
-T0=$(date +%s)
+T0=$(date +%s%3N)
 $DC exec -T db-backup respaldo.sh | tee "$OUT/backup.log"
 ARCH=$($DC exec -T db-backup sh -c 'ls -1t /backups/*.enc | head -1' | tr -d '\r')
-T_BACKUP=$(date +%s)
+T_BACKUP=$(date +%s%3N)
 
 # Dato posterior al respaldo (se perdería en un desastre: es el RPO)
 SQL "INSERT INTO rentamax.ticket_historial (ticket_id, actor, accion, detalle) VALUES (1,'prueba-restore','COMENTARIO','dato posterior al respaldo')"
 sleep 5
 
-T1=$(date +%s)
+T1=$(date +%s%3N)
 $DC exec -T db-backup restaurar.sh "$ARCH" rentamax_restore | tee "$OUT/restore.log"
-T2=$(date +%s)
+T2=$(date +%s%3N)
 
 cmp_tabla() { echo "$(SQL "SELECT COUNT(*) FROM rentamax.$1") $(SQL "SELECT COUNT(*) FROM rentamax_restore.$1")"; }
 {
@@ -32,9 +32,10 @@ cmp_tabla() { echo "$(SQL "SELECT COUNT(*) FROM rentamax.$1") $(SQL "SELECT COUN
   echo "| Métrica | Valor |"
   echo "|---|---|"
   echo "| Archivo | \`$(basename "$ARCH")\` (gzip + AES-256, con SHA-256) |"
-  echo "| Duración del respaldo | $((T_BACKUP - T0)) s |"
-  echo "| RTO de datos (descifrar + restaurar + verificar) | $((T2 - T1)) s |"
-  echo "| RPO medido en la prueba | $((T1 - T_BACKUP)) s (datos registrados después del respaldo) |"
+  seg() { awk -v m="$1" 'BEGIN{printf "%.1f", m/1000}'; }
+  echo "| Duración del respaldo | $(seg $((T_BACKUP - T0))) s |"
+  echo "| RTO de datos (descifrar + restaurar + verificar) | $(seg $((T2 - T1))) s |"
+  echo "| RPO medido en la prueba | $(seg $((T1 - T_BACKUP))) s (datos registrados después del respaldo) |"
   echo "| RPO de diseño | 6 h (frecuencia del respaldo automático) |"
   echo
   echo "| Tabla | Producción | Restaurada | Resultado |"

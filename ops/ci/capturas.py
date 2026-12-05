@@ -21,6 +21,7 @@ U = {
     "adm": (os.environ["ADMIN_EMAIL"], os.environ["ADMIN_PASS"]),
 }
 errores: list[str] = []
+PAGINAS: list = []
 
 
 def foto(page: Page, nombre: str, full: bool = True):
@@ -54,12 +55,18 @@ def paso(nombre, fn):
     except Exception as e:  # una captura fallida no detiene las demás
         errores.append(f"{nombre}: {e}")
         print("ERROR", nombre, e, flush=True)
+        try:
+            for pg in PAGINAS:
+                pg.screenshot(path=f"{OUT}/error_{nombre}.png", full_page=True)
+        except Exception:
+            pass
 
 
 def fase_app(p):
     b = p.chromium.launch()
     ctx = b.new_context(viewport={"width": 1440, "height": 900}, locale="es-PE", timezone_id="America/Lima")
     page = ctx.new_page()
+    PAGINAS.clear(); PAGINAS.append(page)
     page.on("console", lambda m: m.type == "error" and print("console:", m.text, flush=True))
 
     # --- Login y validaciones
@@ -150,12 +157,13 @@ def fase_app(p):
         asign = page.locator("select[id^='asig-']").first
         opcion = asign.locator("option", has_text="SUPERVISOR").first.get_attribute("value")
         asign.select_option(opcion)
-        page.get_by_role("button", name="Asignar").first.click()
-        page.wait_for_timeout(1500)
+        page.get_by_role("button", name="Asignar", exact=True).first.click()
+        page.get_by_text("ASIGNADO", exact=False).first.wait_for(timeout=30000)
         btn = page.get_by_role("button", name="Tomar el ticket (En progreso)")
         if btn.count():
             btn.first.click()
-            page.wait_for_timeout(1500)
+            page.get_by_text("EN PROGRESO", exact=False).first.wait_for(timeout=30000)
+        page.wait_for_timeout(1000)
         page.locator("textarea[id^='sol-']").first.fill("Se reinició la réplica afectada y se verificó la consulta de alquileres.")
         page.get_by_role("button", name="Marcar como resuelto").first.click()
         page.get_by_text("actualizado", exact=False).first.wait_for(timeout=30000)

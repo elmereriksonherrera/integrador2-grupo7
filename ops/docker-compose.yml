@@ -63,7 +63,8 @@ services:
       - ../database/migracion_v1_a_v2.sql:/docker-entrypoint-initdb.d/03_migracion_v2.sql:ro
       - ../database/seed_v2.sql:/docker-entrypoint-initdb.d/04_seed_v2.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      # por TCP: el servidor temporal de inicialización no escucha en red, así que no se declara sano antes de tiempo
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
       interval: 5s
       retries: 30
 

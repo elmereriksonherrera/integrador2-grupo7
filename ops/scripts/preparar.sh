@@ -18,5 +18,6 @@ ENV
 fi
 mkdir -p secrets
 grep '^ALERT_WEBHOOK_TOKEN=' .env | cut -d= -f2- | tr -d '\n' > secrets/alert_token
-chmod 600 .env secrets/alert_token
+chmod 600 .env
+chmod 644 secrets/alert_token   # Alertmanager corre como usuario "nobody" y debe poder leerlo
 echo "Listo. Ahora: docker compose up -d --build"

@@ -96,7 +96,7 @@ jobs:
         run: |
           chmod 777 k6
           k6() { docker run --rm --network host -v "$PWD/k6:/k6" -e BASE_URL=http://localhost:8088 \
-                  -e EMAIL="$OPERADOR_EMAIL" -e PASS="$OPERADOR_PASS" -e VUS=30 -e DURACION=60s -e ESCENARIO="$1" \
+                  -e EMAIL="$OPERADOR_EMAIL" -e PASS="$OPERADOR_PASS" -e VUS=60 -e DURACION=60s -e ESCENARIO="$1" \
                   grafana/k6:0.54.0 run --quiet /k6/carga.js || true; }
           docker compose stop api2 api3 && sleep 20
           k6 1-replica
@@ -110,7 +110,7 @@ jobs:
           import json, sys
           a = json.load(open("k6/resultado-1-replica.json")); b = json.load(open("k6/resultado-3-replicas.json"))
           with open(sys.argv[1], "w") as f:
-              f.write("# Escalabilidad horizontal (k6, 30 usuarios virtuales, 60 s)\n\n")
+              f.write("# Escalabilidad horizontal (k6, 60 usuarios virtuales, 60 s, réplicas de 0.5 CPU)\n\n")
               f.write("| Escenario | Peticiones | RPS | Promedio (ms) | p95 (ms) | Errores |\n|---|---|---|---|---|---|\n")
               for r in (a, b):
                   f.write(f"| {r['escenario']} | {r['peticiones']} | {r['rps']} | {r['promedio_ms']} | {r['p95_ms']} | {r['errores_pct']} % |\n")
