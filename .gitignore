@@ -10,3 +10,9 @@ dist
 .env
 .env.*
 !.env.example
+
+# Operación (ops/): secretos generados por scripts/preparar.sh y evidencias locales
+ops/.env
+ops/secrets/
+ops/evidencias/
+ops/k6/resultado-*.json

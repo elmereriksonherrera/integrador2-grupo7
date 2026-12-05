@@ -57,7 +57,7 @@ function NuevoEquipoForm() {
     }, 700);
   }
 
-  const preview = "Se asigna al guardar (EQ-…)";
+  const preview = "Automático (EQ-…)";
 
   return (
     <AppShell title="Registrar equipo">

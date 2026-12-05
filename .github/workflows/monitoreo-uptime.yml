@@ -1,0 +1,70 @@
+name: Monitoreo de disponibilidad (producción)
+
+# Monitoreo sintético externo: cada 10 minutos consulta el backend y el front de producción como lo
+# haría un usuario. Si falla, abre automáticamente un INCIDENTE P1 en GitHub Issues (mesa de ayuda del
+# equipo, con etiquetas). Cuando el servicio vuelve, comenta la recuperación y cierra el incidente.
+# Efecto adicional (workaround del INC-0002): mantiene "caliente" la instancia gratuita de Render.
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  sonda:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Consultar producción
+        id: sonda
+        run: |
+          check() { # url intentos -> imprime "codigo segundos"
+            local r=""
+            for i in $(seq 1 "$2"); do
+              r=$(curl -s -o /dev/null -m 60 -w '%{http_code} %{time_total}' "$1" || true)
+              [ "${r%% *}" = "200" ] && { echo "$r"; return 0; }
+              sleep 20
+            done
+            echo "${r:-000 0}"; return 1
+          }
+          API=$(check https://rentamax-backend.onrender.com/api/health 3) && API_OK=1 || API_OK=0
+          WEB=$(check https://integrador2-grupo7.vercel.app 2) && WEB_OK=1 || WEB_OK=0
+          echo "api=$API web=$WEB"
+          echo "api=$API" >> "$GITHUB_OUTPUT"; echo "web=$WEB" >> "$GITHUB_OUTPUT"
+          echo "ok=$([ $API_OK = 1 ] && [ $WEB_OK = 1 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          printf '| Componente | HTTP / segundos |\n|---|---|\n| API (Render) | %s |\n| Front (Vercel) | %s |\n' "$API" "$WEB" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Abrir o cerrar incidente
+        uses: actions/github-script@v7
+        env:
+          OK: ${{ steps.sonda.outputs.ok }}
+          API: ${{ steps.sonda.outputs.api }}
+          WEB: ${{ steps.sonda.outputs.web }}
+        with:
+          script: |
+            const titulo = "[Monitoreo] Producción no disponible";
+            const { data: abiertos } = await github.rest.issues.listForRepo({
+              owner: context.repo.owner, repo: context.repo.repo, state: "open", labels: "incidente,monitoreo",
+            });
+            const actual = abiertos.find((i) => i.title === titulo);
+            const detalle = `API: ${process.env.API} · Front: ${process.env.WEB} · ${new Date().toISOString()}`;
+            if (process.env.OK !== "true") {
+              if (actual) {
+                await github.rest.issues.createComment({ owner: context.repo.owner, repo: context.repo.repo,
+                  issue_number: actual.number, body: `La caída continúa (alerta deduplicada). ${detalle}` });
+              } else {
+                await github.rest.issues.create({ owner: context.repo.owner, repo: context.repo.repo, title: titulo,
+                  labels: ["incidente", "monitoreo", "prioridad:P1"],
+                  body: `**Incidente P1 creado automáticamente por el monitoreo sintético.**\n\n${detalle}\n\n` +
+                        `Runbook: docs/operacion/runbooks.md#produccionnodisponible\nSLA: respuesta 15 min, solución 4 h.` });
+              }
+              core.setFailed("Producción no disponible");
+            } else if (actual) {
+              await github.rest.issues.createComment({ owner: context.repo.owner, repo: context.repo.repo,
+                issue_number: actual.number, body: `Servicio recuperado (detectado por el monitoreo). ${detalle}` });
+              await github.rest.issues.update({ owner: context.repo.owner, repo: context.repo.repo,
+                issue_number: actual.number, state: "closed" });
+            }

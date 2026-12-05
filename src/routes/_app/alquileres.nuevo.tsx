@@ -63,7 +63,7 @@ function NuevoAlquilerPage() {
     }, 700);
   }
 
-  const preview = "Se asigna al guardar (ALQ-…)";
+  const preview = "Automático (ALQ-…)";
 
   return (
     <AppShell title="Nuevo alquiler">

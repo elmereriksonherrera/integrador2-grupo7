@@ -1,0 +1,164 @@
+name: Evidencias de operación (Unidad 4)
+
+# Levanta el entorno COMPLETO de ops/docker-compose.yml en el runner (MySQL + 3 réplicas + Nginx +
+# Prometheus + Alertmanager + Grafana + respaldos) y ejecuta, en orden:
+#   1) pruebas end-to-end de las 3 capas         -> evidencias/prueba-api.txt
+#   2) capturas reales del front (3 roles, móvil) -> evidencias/capturas/
+#   3) escalabilidad: k6 con 1 réplica vs 3       -> evidencias/escalabilidad.md
+#   4) failover: caída de api1 + ticket automático -> evidencias/failover.md
+#   5) respaldo cifrado + restauración verificada -> evidencias/restore.md
+#   6) capturas de Grafana, Prometheus y Alertmanager
+# Las evidencias se suben como artefacto y a la rama "evidencias" del repositorio.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["feature/proyecto-final"]
+    paths: ["ops/**", "backend/**", "src/**", "database/**", ".github/workflows/evidencias.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: evidencias
+  cancel-in-progress: true
+
+jobs:
+  evidencias:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      OPERADOR_EMAIL: carlos.mendoza@rentamax.pe
+      SUPERVISOR_EMAIL: ana.silva@rentamax.pe
+      ADMIN_EMAIL: admin@rentamax.pe
+      EV: ${{ github.workspace }}/ops/evidencias
+    defaults:
+      run:
+        working-directory: ops
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Secretos efímeros (generados en la ejecución, enmascarados)
+        run: |
+          ./scripts/preparar.sh
+          for v in OPERADOR_PASS SUPERVISOR_PASS ADMIN_PASS; do
+            val=$(openssl rand -hex 10); echo "::add-mask::$val"; echo "$v=$val" >> "$GITHUB_ENV"
+          done
+          while IFS='=' read -r k v; do echo "::add-mask::$v"; done < .env
+          mkdir -p "$EV/capturas"; date -u +"Inicio: %Y-%m-%dT%H:%M:%SZ" > "$EV/resumen.txt"
+
+      - name: Levantar el entorno (docker compose up --build)
+        run: |
+          docker compose up -d --build 2>&1 | tail -n 25
+          for i in $(seq 1 90); do
+            sanos=$(docker compose ps --format '{{.Service}} {{.Health}}' | grep -c '^api[123] healthy' || true)
+            [ "$sanos" = "3" ] && break; sleep 5
+          done
+          docker compose ps | tee "$EV/servicios.txt"
+          curl -sf http://localhost:8088/api/health
+
+      - name: Contraseñas de prueba para los usuarios del seed
+        run: |
+          pip install -q bcrypt
+          h() { python3 -c 'import bcrypt,sys;print(bcrypt.hashpw(sys.argv[1].encode(),bcrypt.gensalt(10)).decode())' "$1"; }
+          SQL="UPDATE usuario SET contrasena_hash='$(h "$OPERADOR_PASS")' WHERE correo='$OPERADOR_EMAIL';
+               UPDATE usuario SET contrasena_hash='$(h "$SUPERVISOR_PASS")' WHERE correo='$SUPERVISOR_EMAIL';
+               UPDATE usuario SET contrasena_hash='$(h "$ADMIN_PASS")' WHERE correo='$ADMIN_EMAIL';"
+          docker compose exec -T mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" rentamax' <<< "$SQL"
+
+      - name: 1) Pruebas end-to-end de integración (vía balanceador)
+        run: |
+          set -a; . ./.env; set +a
+          API=http://localhost:8088 REPORTE="$EV/prueba-api.txt" ./scripts/prueba-api.sh
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Front-end apuntando al balanceador
+        working-directory: .
+        run: |
+          npm ci --no-audit --no-fund
+          VITE_API_URL=http://localhost:8088 nohup npm run dev > /tmp/front.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:8080/login >/dev/null && break; sleep 2; done
+
+      - name: 2) Capturas del sistema (Playwright)
+        working-directory: .
+        run: |
+          pip install -q playwright
+          python -m playwright install --with-deps chromium > /dev/null
+          FASE=app OUT="$EV/capturas" FRONT=http://localhost:8080 python ops/ci/capturas.py
+
+      - name: 3) Escalabilidad horizontal con k6 (1 réplica vs 3 réplicas)
+        run: |
+          chmod 777 k6
+          k6() { docker run --rm --network host -v "$PWD/k6:/k6" -e BASE_URL=http://localhost:8088 \
+                  -e EMAIL="$OPERADOR_EMAIL" -e PASS="$OPERADOR_PASS" -e VUS=30 -e DURACION=60s -e ESCENARIO="$1" \
+                  grafana/k6:0.54.0 run --quiet /k6/carga.js || true; }
+          docker compose stop api2 api3 && sleep 20
+          k6 1-replica
+          docker compose start api2 api3
+          for i in $(seq 1 60); do
+            [ "$(docker compose ps --format '{{.Service}} {{.Health}}' | grep -c '^api[123] healthy')" = "3" ] && break; sleep 5
+          done
+          sleep 15
+          k6 3-replicas
+          python3 - "$EV/escalabilidad.md" <<'PY'
+          import json, sys
+          a = json.load(open("k6/resultado-1-replica.json")); b = json.load(open("k6/resultado-3-replicas.json"))
+          with open(sys.argv[1], "w") as f:
+              f.write("# Escalabilidad horizontal (k6, 30 usuarios virtuales, 60 s)\n\n")
+              f.write("| Escenario | Peticiones | RPS | Promedio (ms) | p95 (ms) | Errores |\n|---|---|---|---|---|---|\n")
+              for r in (a, b):
+                  f.write(f"| {r['escenario']} | {r['peticiones']} | {r['rps']} | {r['promedio_ms']} | {r['p95_ms']} | {r['errores_pct']} % |\n")
+              f.write(f"\nMejora de throughput: x{b['rps']/a['rps']:.2f} · p95: {a['p95_ms']} ms -> {b['p95_ms']} ms\n")
+          PY
+          cat "$EV/escalabilidad.md"
+
+      - name: 4) Failover (caída de api1) + alerta + ticket automático
+        run: |
+          OUT="$EV" ESPERA_ALERTA=100 ./scripts/prueba-failover.sh
+          echo "Esperando la notificación 'resolved' de Alertmanager..."; sleep 90
+
+      - name: 5) Respaldo cifrado y restauración verificada
+        run: OUT="$EV" ./scripts/prueba-restore.sh
+
+      - name: 6) Capturas de operación (Grafana, Prometheus, Alertmanager, ticket automático)
+        working-directory: .
+        run: |
+          FASE=operacion OUT="$EV/capturas" FRONT=http://localhost:8080 GRAFANA=http://localhost:3000 \
+          PROMETHEUS=http://localhost:9090 ALERTMANAGER=http://localhost:9093 python ops/ci/capturas.py
+
+      - name: Logs y resumen
+        if: always()
+        run: |
+          docker compose ps > "$EV/servicios-final.txt" 2>&1 || true
+          docker compose logs --no-color nginx 2>&1 | grep -E 'upstream=' | tail -n 120 > "$EV/nginx-balanceo.log" || true
+          docker compose logs --no-color api1 api2 api3 2>&1 | tail -n 400 > "$EV/api.log" || true
+          docker compose logs --no-color db-backup alertmanager 2>&1 | tail -n 150 > "$EV/backup-alertmanager.log" || true
+          cp /tmp/front.log "$EV/front.log" 2>/dev/null || true
+          curl -s http://localhost:8088/api/health > "$EV/health.json" || true
+          date -u +"Fin: %Y-%m-%dT%H:%M:%SZ" >> "$EV/resumen.txt"
+          for f in prueba-api.txt escalabilidad.md failover.md restore.md; do
+            [ -f "$EV/$f" ] && { echo; cat "$EV/$f"; } >> "$GITHUB_STEP_SUMMARY"
+          done
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-operacion
+          path: ops/evidencias/
+          retention-days: 30
+
+      - name: Publicar evidencias en la rama "evidencias"
+        if: always()
+        working-directory: ops/evidencias
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git init -q -b evidencias
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          echo "Evidencias generadas por el workflow 'Evidencias de operación' (run ${{ github.run_id }}, commit ${{ github.sha }})." > README.md
+          git add -A && git commit -q -m "Evidencias run ${{ github.run_id }} (${{ github.sha }})"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" evidencias

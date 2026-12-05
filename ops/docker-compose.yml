@@ -1,0 +1,156 @@
+# =====================================================================================
+# RentaMax — Entorno de OPERACIÓN (Unidad 4): alta disponibilidad + monitoreo + respaldos
+# Curso Integrador II · Grupo 07 · Semana 18
+#
+#   Navegador ──► Nginx (balanceador, :8088) ──► api1 / api2 / api3 (Spring Boot) ──► MySQL
+#                                                   ▲  /actuator/prometheus (:9091, red interna)
+#   Prometheus ──(pull cada 15 s)──────────────────┘  ──► reglas ──► Alertmanager ──► webhook
+#        │                                                             └─► POST /api/monitoreo/alertas
+#        └──► Grafana (:3000, panel "RentaMax · Operación")                (ticket P1 automático)
+#   db-backup: mysqldump cada 6 h ─► gzip ─► AES-256 ─► volumen "backups" (retención 14 días)
+#
+# Uso:   cd ops && ./scripts/preparar.sh && docker compose up -d --build
+# Probar: ./scripts/prueba-failover.sh   ./scripts/prueba-restore.sh
+# =====================================================================================
+
+x-api: &api
+  build: ../backend
+  image: rentamax-backend:local
+  restart: unless-stopped
+  depends_on:
+    mysql:
+      condition: service_healthy
+  environment:
+    SPRING_PROFILES_ACTIVE: prod
+    DB_URL: jdbc:mysql://mysql:3306/rentamax?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    DB_USER: rentamax
+    DB_PASSWORD: ${MYSQL_PASSWORD:?ejecute scripts/preparar.sh}
+    JWT_SECRET: ${JWT_SECRET:?ejecute scripts/preparar.sh}
+    DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:?ejecute scripts/preparar.sh}
+    CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080}
+    ALERT_WEBHOOK_TOKEN: ${ALERT_WEBHOOK_TOKEN:?ejecute scripts/preparar.sh}
+    # Métricas y sondas solo en la red interna de Docker (puerto 9091, no publicado)
+    MANAGEMENT_PORT: "9091"
+    ACTUATOR_EXPOSE: health,info,prometheus
+    JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=70 -XX:+UseSerialGC -XX:TieredStopAtLevel=1"
+  healthcheck:
+    test: ["CMD-SHELL", "wget -qO- http://localhost:9091/actuator/health/readiness | grep -q UP"]
+    interval: 10s
+    timeout: 3s
+    retries: 3
+    start_period: 60s
+  deploy:
+    resources:
+      limits:
+        cpus: "0.50"   # cada réplica es una instancia pequeña: escalar = agregar réplicas
+        memory: 512M   # mismo límite de memoria que Render Free
+
+services:
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: rentamax
+      MYSQL_USER: rentamax
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?ejecute scripts/preparar.sh}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?ejecute scripts/preparar.sh}
+      TZ: America/Lima
+    command: ["--binlog-expire-logs-seconds=604800"]   # binlog 7 días (recuperación a un punto en el tiempo)
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ../database/schema_v1.sql:/docker-entrypoint-initdb.d/01_schema_v1.sql:ro
+      - ../database/seed_v1.sql:/docker-entrypoint-initdb.d/02_seed_v1.sql:ro
+      - ../database/migracion_v1_a_v2.sql:/docker-entrypoint-initdb.d/03_migracion_v2.sql:ro
+      - ../database/seed_v2.sql:/docker-entrypoint-initdb.d/04_seed_v2.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      retries: 30
+
+  # ---------------- Capa de aplicación: 3 réplicas activas (sin punto único de fallo) ----------------
+  api1:
+    <<: *api
+    hostname: api1
+  api2:
+    <<: *api
+    hostname: api2
+  api3:
+    <<: *api
+    hostname: api3
+
+  # ---------------- Balanceador de carga ----------------
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    depends_on: [api1, api2, api3]
+    ports:
+      - "8088:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+
+  # ---------------- Monitoreo y gestión de eventos ----------------
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=15d
+      - --web.enable-lifecycle
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus:/etc/prometheus:ro
+      - prometheus-data:/prometheus
+
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    restart: unless-stopped
+    ports:
+      - "9093:9093"
+    volumes:
+      - ./alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - ./secrets/alert_token:/etc/alertmanager/alert_token:ro
+
+  blackbox:
+    image: prom/blackbox-exporter:v0.25.0
+    restart: unless-stopped
+    volumes:
+      - ./blackbox/blackbox.yml:/etc/blackbox_exporter/config.yml:ro
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?ejecute scripts/preparar.sh}
+      GF_AUTH_ANONYMOUS_ENABLED: "true"        # lectura sin login para la sustentación
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/rentamax.json
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+
+  # ---------------- Respaldos automatizados ----------------
+  db-backup:
+    build: ./backup
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      MYSQL_HOST: mysql
+      MYSQL_USER: root
+      MYSQL_PWD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: rentamax
+      BACKUP_PASSPHRASE: ${BACKUP_PASSPHRASE:?ejecute scripts/preparar.sh}
+      BACKUP_INTERVAL_SECONDS: ${BACKUP_INTERVAL_SECONDS:-21600}   # 6 h = RPO objetivo
+      BACKUP_KEEP_DAYS: "14"
+      TZ: America/Lima
+    volumes:
+      - backups:/backups
+
+volumes:
+  mysql-data:
+  prometheus-data:
+  backups:

@@ -1,0 +1,24 @@
+# Alertmanager: agrupa, deduplica y enruta las alertas de Prometheus.
+# Todas las alertas van al webhook de RentaMax, que crea (o actualiza) un ticket de incidente.
+# El token compartido se lee de un archivo (secrets/alert_token), nunca se escribe aquí.
+route:
+  receiver: rentamax-tickets
+  group_by: [alertname, instance]
+  group_wait: 10s        # espera corta para agrupar alertas del mismo fallo
+  group_interval: 1m
+  repeat_interval: 1h    # no repetir la misma notificación cada minuto (evita fatiga de alertas)
+
+receivers:
+  - name: rentamax-tickets
+    webhook_configs:
+      - url: http://nginx/api/monitoreo/alertas
+        send_resolved: true
+        http_config:
+          authorization:
+            type: Bearer
+            credentials_file: /etc/alertmanager/alert_token
+
+# Si ya hay una caída total del servicio, no abrir además tickets por latencia o CPU (correlación)
+inhibit_rules:
+  - source_matchers: [alertname = ServicioNoDisponible]
+    target_matchers: [severity = warning]

@@ -1,0 +1,9 @@
+modules:
+  http_2xx_json:
+    prober: http
+    timeout: 50s          # Render Free puede tardar ~50 s en despertar (cold start)
+    http:
+      valid_status_codes: [200]
+      method: GET
+      preferred_ip_protocol: ip4
+      follow_redirects: true

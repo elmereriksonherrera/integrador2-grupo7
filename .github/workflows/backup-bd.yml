@@ -1,0 +1,88 @@
+name: Respaldo automático de la base de datos (Aiven)
+
+# Política de respaldos de producción (Sesiones 31-32, regla 3-2-1-1-0):
+#   3 copias: la base en Aiven + el artefacto cifrado en GitHub + la copia que el equipo descarga semanalmente.
+#   2 medios: almacenamiento del proveedor de BD (Aiven) y almacenamiento de artefactos de GitHub.
+#   1 fuera de sitio: GitHub está fuera de la infraestructura de Aiven/Render.
+#   1 inmutable: un artefacto de GitHub Actions no se puede modificar después de subido (solo expira).
+#   0 errores: cada respaldo se RESTAURA en un MySQL limpio y se verifican los conteos (job "verificar").
+# Frecuencia cada 6 h (RPO de diseño = 6 h). Retención 14 días.
+# Secretos: AIVEN_DB_HOST, AIVEN_DB_PORT, AIVEN_DB_USER, AIVEN_DB_PASSWORD, BACKUP_PASSPHRASE
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  respaldo:
+    name: Dump + gzip + AES-256
+    runs-on: ubuntu-latest
+    env:
+      MYSQL_PWD: ${{ secrets.AIVEN_DB_PASSWORD }}
+      MYSQL_HOST: ${{ secrets.AIVEN_DB_HOST }}
+      MYSQL_PORT: ${{ secrets.AIVEN_DB_PORT }}
+      MYSQL_USER: ${{ secrets.AIVEN_DB_USER }}
+      MYSQL_SSL_MODE: REQUIRED
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    outputs:
+      archivo: ${{ steps.dump.outputs.archivo }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verificar secretos
+        run: |
+          for v in MYSQL_HOST MYSQL_PORT MYSQL_USER MYSQL_PWD BACKUP_PASSPHRASE; do
+            if [ -z "${!v}" ]; then echo "::error::Falta el secreto para $v (ver docs/operacion/plan-continuidad-drp.md)"; exit 1; fi
+          done
+      - name: Cliente MySQL
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq mysql-client
+      - id: dump
+        name: Respaldo cifrado
+        run: |
+          DESTINO=respaldo ./ops/backup/respaldo.sh
+          echo "archivo=$(ls respaldo/*.enc | xargs -n1 basename)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: respaldo-${{ github.run_id }}
+          path: respaldo/
+          retention-days: 14
+
+  verificar:
+    name: Prueba de restauración (0 errores)
+    runs-on: ubuntu-latest
+    needs: respaldo
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: restore-ci
+        ports: ["3306:3306"]
+        options: --health-cmd "mysqladmin ping -uroot -prestore-ci" --health-interval 5s --health-retries 30
+    env:
+      MYSQL_HOST: 127.0.0.1
+      MYSQL_USER: root
+      MYSQL_PWD: restore-ci
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: respaldo-${{ github.run_id }}
+          path: respaldo
+      - name: Restaurar y verificar
+        run: |
+          INI=$(date +%s)
+          ./ops/backup/restaurar.sh "respaldo/${{ needs.respaldo.outputs.archivo }}" rentamax | tee restore.txt
+          FIN=$(date +%s)
+          N=$(mysql -N -e "SELECT COUNT(*) FROM rentamax.equipo")
+          if [ "$N" -lt 1 ]; then echo "::error::La restauración no trajo equipos"; exit 1; fi
+          {
+            echo "### Respaldo verificado"
+            echo "- Archivo: \`${{ needs.respaldo.outputs.archivo }}\` (gzip + AES-256 + SHA-256)"
+            echo "- Tiempo de restauración (RTO de datos): $((FIN-INI)) s"
+            echo "- RPO de diseño: 6 h"
+            echo '```'; cat restore.txt; echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

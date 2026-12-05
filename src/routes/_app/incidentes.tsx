@@ -317,9 +317,9 @@ function NuevoTicket({ onCreated }: { onCreated: (id: number) => void }) {
             value={form.impacto}
             onChange={(e) => setForm({ ...form, impacto: e.target.value as TicketInput["impacto"] })}
           >
-            <option value="ALTO">Alto · toda la empresa</option>
-            <option value="MEDIO">Medio · un área o varios usuarios</option>
-            <option value="BAJO">Bajo · solo a mí</option>
+            <option value="ALTO">Alto (empresa)</option>
+            <option value="MEDIO">Medio (un área)</option>
+            <option value="BAJO">Bajo (solo yo)</option>
           </SelectInput>
         </div>
         <div>
@@ -330,9 +330,9 @@ function NuevoTicket({ onCreated }: { onCreated: (id: number) => void }) {
             value={form.urgencia}
             onChange={(e) => setForm({ ...form, urgencia: e.target.value as TicketInput["urgencia"] })}
           >
-            <option value="ALTA">Alta · no puedo trabajar</option>
-            <option value="MEDIA">Media · trabajo con dificultad</option>
-            <option value="BAJA">Baja · puede esperar</option>
+            <option value="ALTA">Alta (bloqueado)</option>
+            <option value="MEDIA">Media (con dificultad)</option>
+            <option value="BAJA">Baja (puede esperar)</option>
           </SelectInput>
         </div>
       </div>
