@@ -16,6 +16,7 @@ import { Route as AppAlquileresRouteImport } from './routes/_app/alquileres'
 import { Route as AppAyudaRouteImport } from './routes/_app/ayuda'
 import { Route as AppDashboardRouteImport } from './routes/_app/dashboard'
 import { Route as AppDevolucionesRouteImport } from './routes/_app/devoluciones'
+import { Route as AppIncidentesRouteImport } from './routes/_app/incidentes'
 import { Route as AppInventarioRouteImport } from './routes/_app/inventario'
 import { Route as AppSeguridadRouteImport } from './routes/_app/seguridad'
 import { Route as AppAlquileresIndexRouteImport } from './routes/_app/alquileres.index'
@@ -57,6 +58,11 @@ const AppDashboardRoute = AppDashboardRouteImport.update({
 const AppDevolucionesRoute = AppDevolucionesRouteImport.update({
   id: '/devoluciones',
   path: '/devoluciones',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppIncidentesRoute = AppIncidentesRouteImport.update({
+  id: '/incidentes',
+  path: '/incidentes',
   getParentRoute: () => AppRoute,
 } as any)
 const AppInventarioRoute = AppInventarioRouteImport.update({
@@ -107,6 +113,7 @@ export interface FileRoutesByFullPath {
   '/ayuda': typeof AppAyudaRoute
   '/dashboard': typeof AppDashboardRoute
   '/devoluciones': typeof AppDevolucionesRouteWithChildren
+  '/incidentes': typeof AppIncidentesRoute
   '/inventario': typeof AppInventarioRouteWithChildren
   '/seguridad': typeof AppSeguridadRoute
   '/alquileres/nuevo': typeof AppAlquileresNuevoRoute
@@ -121,6 +128,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/ayuda': typeof AppAyudaRoute
   '/dashboard': typeof AppDashboardRoute
+  '/incidentes': typeof AppIncidentesRoute
   '/seguridad': typeof AppSeguridadRoute
   '/alquileres/nuevo': typeof AppAlquileresNuevoRoute
   '/devoluciones/$id': typeof AppDevolucionesIdRoute
@@ -138,6 +146,7 @@ export interface FileRoutesById {
   '/_app/ayuda': typeof AppAyudaRoute
   '/_app/dashboard': typeof AppDashboardRoute
   '/_app/devoluciones': typeof AppDevolucionesRouteWithChildren
+  '/_app/incidentes': typeof AppIncidentesRoute
   '/_app/inventario': typeof AppInventarioRouteWithChildren
   '/_app/seguridad': typeof AppSeguridadRoute
   '/_app/alquileres/nuevo': typeof AppAlquileresNuevoRoute
@@ -156,6 +165,7 @@ export interface FileRouteTypes {
     | '/ayuda'
     | '/dashboard'
     | '/devoluciones'
+    | '/incidentes'
     | '/inventario'
     | '/seguridad'
     | '/alquileres/nuevo'
@@ -170,6 +180,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/ayuda'
     | '/dashboard'
+    | '/incidentes'
     | '/seguridad'
     | '/alquileres/nuevo'
     | '/devoluciones/$id'
@@ -186,6 +197,7 @@ export interface FileRouteTypes {
     | '/_app/ayuda'
     | '/_app/dashboard'
     | '/_app/devoluciones'
+    | '/_app/incidentes'
     | '/_app/inventario'
     | '/_app/seguridad'
     | '/_app/alquileres/nuevo'
@@ -251,6 +263,13 @@ declare module '@tanstack/react-router' {
       path: '/devoluciones'
       fullPath: '/devoluciones'
       preLoaderRoute: typeof AppDevolucionesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/incidentes': {
+      id: '/_app/incidentes'
+      path: '/incidentes'
+      fullPath: '/incidentes'
+      preLoaderRoute: typeof AppIncidentesRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/inventario': {
@@ -359,6 +378,7 @@ interface AppRouteChildren {
   AppAyudaRoute: typeof AppAyudaRoute
   AppDashboardRoute: typeof AppDashboardRoute
   AppDevolucionesRoute: typeof AppDevolucionesRouteWithChildren
+  AppIncidentesRoute: typeof AppIncidentesRoute
   AppInventarioRoute: typeof AppInventarioRouteWithChildren
   AppSeguridadRoute: typeof AppSeguridadRoute
 }
@@ -368,6 +388,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAyudaRoute: AppAyudaRoute,
   AppDashboardRoute: AppDashboardRoute,
   AppDevolucionesRoute: AppDevolucionesRouteWithChildren,
+  AppIncidentesRoute: AppIncidentesRoute,
   AppInventarioRoute: AppInventarioRouteWithChildren,
   AppSeguridadRoute: AppSeguridadRoute,
 }

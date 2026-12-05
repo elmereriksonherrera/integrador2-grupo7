@@ -1,7 +1,17 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { Rol } from "@/lib/rentamax/security";
-import { ApiError, apiLogin, nameFromEmail } from "@/lib/rentamax/api";
+import {
+  ApiError,
+  apiCall,
+  apiLogin,
+  nameFromEmail,
+  type ApiAlquiler,
+  type ApiCategoria,
+  type ApiEquipo,
+  type ApiTicket,
+  type ApiUsuario,
+} from "@/lib/rentamax/api";
 import {
   AUDIT_LIMIT,
   LOGIN_LOCK_MS,
@@ -14,7 +24,8 @@ import {
 } from "@/lib/rentamax/security";
 
 export type { Rol };
-export type Categoria = "Herramienta" | "Maquinaria" | "Estructura";
+/** Nombre de la categoria tal como esta en la tabla "categoria" de MySQL. */
+export type Categoria = string;
 export type EquipoEstado = "disponible" | "alquilado" | "mantenimiento" | "baja";
 export type CondicionDevolucion = "bueno" | "danado" | "perdido";
 export type AlquilerEstado = "activo" | "cerrado";
@@ -28,7 +39,8 @@ export type AuditKind =
   | "equipo_alta"
   | "alquiler_alta"
   | "devolucion"
-  | "demo_reset";
+  | "incidente_alta"
+  | "incidente_gestion";
 
 export type Session = {
   email: string;
@@ -51,6 +63,7 @@ export type Equipo = {
   estado: EquipoEstado;
   registradoEn: string;
   mantenimientoDesde?: string;
+  categoriaId: number;
 };
 
 export type Alquiler = {
@@ -68,7 +81,12 @@ export type Alquiler = {
   observaciones?: string;
   total: number;
   dias: number;
+  mora?: number;
+  registradoPor?: string;
 };
+
+export type Ticket = ApiTicket;
+export type UsuarioSoporte = ApiUsuario;
 
 export type AuditEvent = {
   id: string;
@@ -121,199 +139,48 @@ export function datesOverlap(
   return aStart <= bEnd && bStart <= aEnd;
 }
 
-function pad(n: number, size = 3) {
-  return String(n).padStart(size, "0");
-}
-
 function nowStamp() {
   return new Date().toISOString();
 }
 
-function seedEquipos(): Equipo[] {
-  return [
-    {
-      id: "eq-001",
-      codigo: "EQ-001",
-      nombre: "Taladro Percutor Bosch GSB 13 RE",
-      categoria: "Herramienta",
-      tarifaDia: 25,
-      estado: "disponible",
-      registradoEn: "2026-07-12",
-    },
-    {
-      id: "eq-002",
-      codigo: "EQ-002",
-      nombre: "Andamio Modular 2m",
-      categoria: "Estructura",
-      tarifaDia: 40,
-      estado: "alquilado",
-      registradoEn: "2026-07-04",
-    },
-    {
-      id: "eq-003",
-      codigo: "EQ-003",
-      nombre: "Mezcladora 1 saco",
-      categoria: "Maquinaria",
-      tarifaDia: 80,
-      estado: "disponible",
-      registradoEn: "2026-07-18",
-    },
-    {
-      id: "eq-004",
-      codigo: "EQ-004",
-      nombre: "Sierra Circular Dewalt",
-      categoria: "Herramienta",
-      tarifaDia: 35,
-      estado: "mantenimiento",
-      registradoEn: "2026-06-22",
-      mantenimientoDesde: "2026-08-15",
-    },
-    {
-      id: "eq-005",
-      codigo: "EQ-005",
-      nombre: "Compactadora de suelo",
-      categoria: "Maquinaria",
-      tarifaDia: 120,
-      estado: "alquilado",
-      registradoEn: "2026-07-09",
-    },
-    {
-      id: "eq-006",
-      codigo: "EQ-006",
-      nombre: "Escalera de extensión 6m",
-      categoria: "Estructura",
-      tarifaDia: 18,
-      estado: "disponible",
-      registradoEn: "2026-07-28",
-    },
-    {
-      id: "eq-007",
-      codigo: "EQ-007",
-      nombre: "Rotomartillo Makita HR2470",
-      categoria: "Herramienta",
-      tarifaDia: 30,
-      estado: "disponible",
-      registradoEn: "2026-08-02",
-    },
-    {
-      id: "eq-008",
-      codigo: "EQ-008",
-      nombre: "Generador 5 kVA",
-      categoria: "Maquinaria",
-      tarifaDia: 90,
-      estado: "alquilado",
-      registradoEn: "2026-06-30",
-    },
-    {
-      id: "eq-009",
-      codigo: "EQ-009",
-      nombre: "Puntales metálicos x10",
-      categoria: "Estructura",
-      tarifaDia: 22,
-      estado: "disponible",
-      registradoEn: "2026-08-05",
-    },
-    {
-      id: "eq-010",
-      codigo: "EQ-010",
-      nombre: "Cortadora de concreto",
-      categoria: "Maquinaria",
-      tarifaDia: 110,
-      estado: "alquilado",
-      registradoEn: "2026-07-21",
-    },
-    {
-      id: "eq-011",
-      codigo: "EQ-011",
-      nombre: "Nivel láser Bosch GLL 3-80",
-      categoria: "Herramienta",
-      tarifaDia: 20,
-      estado: "disponible",
-      registradoEn: "2026-08-08",
-    },
-    {
-      id: "eq-012",
-      codigo: "EQ-012",
-      nombre: "Carretilla de obra",
-      categoria: "Herramienta",
-      tarifaDia: 12,
-      estado: "disponible",
-      registradoEn: "2026-08-11",
-    },
-  ];
+// ---------------------------------------------------------------------------------------------
+// Conversión de la respuesta del API (MySQL) al modelo que usan las pantallas.
+// ---------------------------------------------------------------------------------------------
+
+function toEquipo(e: ApiEquipo): Equipo {
+  return {
+    id: String(e.id),
+    codigo: e.codigo,
+    nombre: e.nombre,
+    categoria: e.categoria,
+    categoriaId: e.categoriaId,
+    tarifaDia: Number(e.tarifaDia),
+    estado: e.estado.toLowerCase() as EquipoEstado,
+    registradoEn: e.registradoEn,
+    mantenimientoDesde: e.mantenimientoDesde ?? undefined,
+  };
 }
 
-function seedAlquileres(): Alquiler[] {
-  return [
-    {
-      id: "alq-103",
-      codigo: "ALQ-103",
-      equipoId: "eq-001",
-      clienteNombre: "Carlos Ruiz",
-      clienteDni: "28901234",
-      inicio: "2026-08-01",
-      fin: "2026-08-08",
-      estado: "cerrado",
-      creadoEn: "2026-08-01",
-      devueltoEn: "2026-08-08",
-      condicion: "bueno",
-      observaciones: "Equipo en buen estado.",
-      dias: 7,
-      total: 175,
-    },
-    {
-      id: "alq-104",
-      codigo: "ALQ-104",
-      equipoId: "eq-002",
-      clienteNombre: "Juan Pérez",
-      clienteDni: "45678912",
-      inicio: "2026-08-12",
-      fin: "2026-08-19",
-      estado: "activo",
-      creadoEn: "2026-08-12",
-      dias: 7,
-      total: 280,
-    },
-    {
-      id: "alq-105",
-      codigo: "ALQ-105",
-      equipoId: "eq-005",
-      clienteNombre: "María López",
-      clienteDni: "70123456",
-      inicio: "2026-08-18",
-      fin: "2026-08-25",
-      estado: "activo",
-      creadoEn: "2026-08-18",
-      dias: 7,
-      total: 840,
-    },
-    {
-      id: "alq-106",
-      codigo: "ALQ-106",
-      equipoId: "eq-008",
-      clienteNombre: "Luis Torres",
-      clienteDni: "41234567",
-      inicio: "2026-08-20",
-      fin: "2026-08-27",
-      estado: "activo",
-      creadoEn: "2026-08-20",
-      dias: 7,
-      total: 630,
-    },
-    {
-      id: "alq-107",
-      codigo: "ALQ-107",
-      equipoId: "eq-010",
-      clienteNombre: "Ana García",
-      clienteDni: "33445566",
-      inicio: "2026-08-15",
-      fin: "2026-08-22",
-      estado: "activo",
-      creadoEn: "2026-08-15",
-      dias: 7,
-      total: 770,
-    },
-  ];
+function toAlquiler(a: ApiAlquiler): Alquiler {
+  const cerrado = a.estado === "DEVUELTO" || a.estado === "CANCELADO";
+  return {
+    id: String(a.id),
+    codigo: a.codigo,
+    equipoId: String(a.equipoId),
+    clienteNombre: a.clienteNombre,
+    clienteDni: a.clienteDni,
+    inicio: a.inicio,
+    fin: a.fin,
+    estado: cerrado ? "cerrado" : "activo",
+    creadoEn: a.creadoEn?.slice(0, 10) ?? a.inicio,
+    devueltoEn: a.devueltoEn ?? undefined,
+    condicion: a.condicion ? (a.condicion.toLowerCase() as CondicionDevolucion) : undefined,
+    observaciones: a.observaciones ?? undefined,
+    total: Number(a.total),
+    dias: a.dias,
+    mora: a.mora == null ? undefined : Number(a.mora),
+    registradoPor: a.registradoPor,
+  };
 }
 
 export type LoginResult =
@@ -323,13 +190,33 @@ export type MutateResult = { ok: true; message: string } | { ok: false; error: s
 
 type LockState = { fails: number; until: number };
 
+export type TicketInput = {
+  titulo: string;
+  descripcion: string;
+  modulo: string;
+  impacto: "ALTO" | "MEDIO" | "BAJO";
+  urgencia: "ALTA" | "MEDIA" | "BAJA";
+};
+
+export type TicketUpdate = {
+  estado?: Ticket["estado"];
+  asignadoAId?: number;
+  solucion?: string;
+  comentario?: string;
+};
+
 type Store = {
   hydrated: boolean;
   session: Session | null;
+  /** Datos traídos del API (no se guardan en el navegador). */
   equipos: Equipo[];
   alquileres: Alquiler[];
-  nextEquipo: number;
-  nextAlquiler: number;
+  categorias: ApiCategoria[];
+  incidentes: Ticket[];
+  soporte: UsuarioSoporte[];
+  syncing: boolean;
+  syncError: string | null;
+  lastSync: number | null;
   audit: AuditEvent[];
   lockouts: Record<string, LockState>;
   notice: string | null;
@@ -338,24 +225,28 @@ type Store = {
   logout: (reason?: string) => void;
   touchSession: () => void;
   expireIfNeeded: () => boolean;
+  refresh: () => Promise<void>;
+  refreshIncidentes: () => Promise<void>;
   addEquipo: (input: {
     nombre: string;
-    categoria: Categoria;
+    categoriaId: number;
     tarifaDia: number;
-  }) => MutateResult;
+  }) => Promise<MutateResult>;
   addAlquiler: (input: {
     equipoId: string;
     clienteNombre: string;
     clienteDni: string;
     inicio: string;
     fin: string;
-  }) => MutateResult;
+  }) => Promise<MutateResult>;
   devolver: (input: {
     alquilerId: string;
     condicion: CondicionDevolucion;
     observaciones: string;
-  }) => MutateResult;
-  resetDemo: () => MutateResult;
+  }) => Promise<MutateResult>;
+  addIncidente: (input: TicketInput) => Promise<MutateResult>;
+  updateIncidente: (id: number, input: TicketUpdate) => Promise<MutateResult>;
+  getIncidente: (id: number) => Promise<Ticket | null>;
   deny: (detail: string) => void;
   clearNotice: () => void;
 };
@@ -363,10 +254,14 @@ type Store = {
 function initialData() {
   return {
     session: null as Session | null,
-    equipos: seedEquipos(),
-    alquileres: seedAlquileres(),
-    nextEquipo: 13,
-    nextAlquiler: 108,
+    equipos: [] as Equipo[],
+    alquileres: [] as Alquiler[],
+    categorias: [] as ApiCategoria[],
+    incidentes: [] as Ticket[],
+    soporte: [] as UsuarioSoporte[],
+    syncing: false,
+    syncError: null as string | null,
+    lastSync: null as number | null,
     audit: [] as AuditEvent[],
     lockouts: {} as Record<string, LockState>,
     notice: null as string | null,
@@ -385,357 +280,438 @@ function pushAudit(
   return [next, ...audit].slice(0, AUDIT_LIMIT);
 }
 
+function errorText(err: unknown, fallback: string) {
+  return err instanceof ApiError ? err.message : fallback;
+}
+
 export const useRentaStore = create<Store>()(
   persist(
-    (set, get) => ({
-      hydrated: false,
-      ...initialData(),
-      setHydrated: () => set({ hydrated: true }),
-      deny: (detail) => {
-        const session = get().session;
-        set({
-          notice: detail,
-          audit: pushAudit(get().audit, {
-            kind: "acceso_denegado",
-            actor: session?.email ?? "anónimo",
-            rol: session?.rol,
-            detail,
-          }),
-        });
-      },
-      clearNotice: () => set({ notice: null }),
-      expireIfNeeded: () => {
-        const session = get().session;
-        // Una sesion sin fecha de vencimiento del JWT es de una version anterior: se descarta.
-        if (!session || !session.issuedAt || !session.lastSeen || !session.expiresAt) {
-          if (session) set({ session: null });
-          return Boolean(session);
+    (set, get) => {
+      /** Si el API responde 401 (token vencido o revocado), se cierra la sesión del navegador. */
+      function handleAuthError(err: unknown) {
+        if (err instanceof ApiError && err.status === 401 && get().session) {
+          get().logout("Su sesión venció en el servidor. Vuelva a iniciar sesión.");
+          return true;
         }
-        const why = sessionExpired(
-          session.issuedAt,
-          session.lastSeen,
-          Date.now(),
-          session.expiresAt,
-        );
-        if (!why) return false;
-        set({
-          session: null,
-          notice: `Sesión cerrada por ${why}. Vuelva a iniciar sesión.`,
-          audit: pushAudit(get().audit, {
-            kind: "session_expired",
-            actor: session.email,
-            rol: session.rol,
-            detail: `Caducidad por ${why}`,
-          }),
-        });
-        return true;
-      },
-      touchSession: () => {
-        const session = get().session;
-        if (!session) return;
-        if (
-          sessionExpired(session.issuedAt, session.lastSeen, Date.now(), session.expiresAt)
-        ) {
-          get().expireIfNeeded();
-          return;
-        }
-        set({ session: { ...session, lastSeen: Date.now() } });
-      },
-      login: async (email, password) => {
-        const key = email.trim().toLowerCase();
-        const lock = get().lockouts[key];
-        const wait = lock ? remainingLockMs(lock.until) : 0;
-        if (wait > 0) {
-          const mins = Math.ceil(wait / 1000);
+        return false;
+      }
+
+      function token() {
+        const t = get().session?.token;
+        if (!t) throw new ApiError(401, "Inicie sesión.");
+        return t;
+      }
+
+      return {
+        hydrated: false,
+        ...initialData(),
+        setHydrated: () => set({ hydrated: true }),
+        deny: (detail) => {
+          const session = get().session;
           set({
+            notice: detail,
             audit: pushAudit(get().audit, {
-              kind: "login_lock",
-              actor: key || "vacío",
-              detail: `Intento con cuenta bloqueada (${mins}s restantes)`,
+              kind: "acceso_denegado",
+              actor: session?.email ?? "anónimo",
+              rol: session?.rol,
+              detail,
             }),
           });
-          return {
-            ok: false,
-            error: `Cuenta bloqueada por intentos fallidos. Espere ${mins} segundos.`,
-          };
-        }
-        if (!key || !password) {
-          return { ok: false, error: "Ingrese correo y contraseña." };
-        }
-        // La contrasena viaja por HTTPS al backend, que la compara contra el hash BCrypt
-        // guardado en MySQL. El front no conoce ni guarda ninguna contrasena.
-        let auth;
-        try {
-          auth = await apiLogin(key, password);
-        } catch (err) {
-          const status = err instanceof ApiError ? err.status : 0;
-          const message =
-            err instanceof ApiError
-              ? err.message
-              : "No se pudo iniciar sesión. Intente de nuevo.";
-          // Solo las credenciales rechazadas (401) cuentan para el bloqueo de 2 minutos;
-          // una caida del servidor no debe bloquear al usuario.
-          if (status !== 401) {
-            return { ok: false, error: message };
+        },
+        clearNotice: () => set({ notice: null }),
+        expireIfNeeded: () => {
+          const session = get().session;
+          if (!session || !session.issuedAt || !session.lastSeen || !session.expiresAt) {
+            if (session) set({ session: null });
+            return Boolean(session);
           }
-          const fails = (lock?.fails ?? 0) + 1;
-          const until = fails >= LOGIN_MAX_FAILS ? Date.now() + LOGIN_LOCK_MS : 0;
+          const why = sessionExpired(
+            session.issuedAt,
+            session.lastSeen,
+            Date.now(),
+            session.expiresAt,
+          );
+          if (!why) return false;
           set({
-            lockouts: { ...get().lockouts, [key]: { fails, until } },
+            session: null,
+            equipos: [],
+            alquileres: [],
+            incidentes: [],
+            notice: `Sesión cerrada por ${why}. Vuelva a iniciar sesión.`,
             audit: pushAudit(get().audit, {
-              kind: until ? "login_lock" : "login_fail",
-              actor: key,
-              detail: until
-                ? "Cuenta bloqueada 2 minutos tras 5 intentos"
-                : `Credencial inválida (${fails}/${LOGIN_MAX_FAILS})`,
+              kind: "session_expired",
+              actor: session.email,
+              rol: session.rol,
+              detail: `Caducidad por ${why}`,
             }),
           });
-          if (until) {
+          return true;
+        },
+        touchSession: () => {
+          const session = get().session;
+          if (!session) return;
+          if (
+            sessionExpired(session.issuedAt, session.lastSeen, Date.now(), session.expiresAt)
+          ) {
+            get().expireIfNeeded();
+            return;
+          }
+          set({ session: { ...session, lastSeen: Date.now() } });
+        },
+        login: async (email, password) => {
+          const key = email.trim().toLowerCase();
+          const lock = get().lockouts[key];
+          const wait = lock ? remainingLockMs(lock.until) : 0;
+          if (wait > 0) {
+            const mins = Math.ceil(wait / 1000);
+            set({
+              audit: pushAudit(get().audit, {
+                kind: "login_lock",
+                actor: key || "vacío",
+                detail: `Intento con cuenta bloqueada (${mins}s restantes)`,
+              }),
+            });
             return {
               ok: false,
-              error:
-                "Cuenta bloqueada 2 minutos por intentos fallidos. Es una defensa ante fuerza bruta.",
+              error: `Cuenta bloqueada por intentos fallidos. Espere ${mins} segundos.`,
             };
           }
-          return { ok: false, error: message };
-        }
-        const now = Date.now();
-        const session: Session = {
-          email: auth.email,
-          nombre: nameFromEmail(auth.email),
-          rol: auth.rol,
-          token: auth.token,
-          expiresAt: auth.expiresAt,
-          issuedAt: now,
-          lastSeen: now,
-        };
-        const { [key]: _drop, ...restLocks } = get().lockouts;
-        set({
-          session,
-          lockouts: restLocks,
-          notice: null,
-          audit: pushAudit(get().audit, {
-            kind: "login_ok",
-            actor: session.email,
-            rol: session.rol,
-            detail: `Inicio de sesión (${session.rol}) · JWT emitido por el servidor`,
-          }),
-        });
-        return { ok: true, session };
-      },
-      logout: (reason) => {
-        const session = get().session;
-        set({
-          session: null,
-          notice: reason ?? null,
-          audit: session
-            ? pushAudit(get().audit, {
-                kind: "logout",
-                actor: session.email,
-                rol: session.rol,
-                detail: reason ?? "Cierre de sesión",
-              })
-            : get().audit,
-        });
-      },
-      addEquipo: ({ nombre, categoria, tarifaDia }) => {
-        const session = get().session;
-        if (!can(session?.rol, "inventario_alta")) {
-          get().deny("Alta de equipo denegada: se requiere Supervisora o Administrador.");
-          return {
-            ok: false,
-            error: "No tiene permiso para registrar equipos. Use una cuenta de Supervisora o Administrador.",
+          if (!key || !password) {
+            return { ok: false, error: "Ingrese correo y contraseña." };
+          }
+          // La contraseña viaja por HTTPS al backend, que la compara contra el hash BCrypt
+          // guardado en MySQL. El front no conoce ni guarda ninguna contraseña.
+          let auth;
+          try {
+            auth = await apiLogin(key, password);
+          } catch (err) {
+            const status = err instanceof ApiError ? err.status : 0;
+            const message =
+              err instanceof ApiError
+                ? err.message
+                : "No se pudo iniciar sesión. Intente de nuevo.";
+            if (status !== 401) {
+              return { ok: false, error: message };
+            }
+            const fails = (lock?.fails ?? 0) + 1;
+            const until = fails >= LOGIN_MAX_FAILS ? Date.now() + LOGIN_LOCK_MS : 0;
+            set({
+              lockouts: { ...get().lockouts, [key]: { fails, until } },
+              audit: pushAudit(get().audit, {
+                kind: until ? "login_lock" : "login_fail",
+                actor: key,
+                detail: until
+                  ? "Cuenta bloqueada 2 minutos tras 5 intentos"
+                  : `Credencial inválida (${fails}/${LOGIN_MAX_FAILS})`,
+              }),
+            });
+            if (until) {
+              return {
+                ok: false,
+                error:
+                  "Cuenta bloqueada 2 minutos por intentos fallidos. Es una defensa ante fuerza bruta.",
+              };
+            }
+            return { ok: false, error: message };
+          }
+          const now = Date.now();
+          const session: Session = {
+            email: auth.email,
+            nombre: nameFromEmail(auth.email),
+            rol: auth.rol,
+            token: auth.token,
+            expiresAt: auth.expiresAt,
+            issuedAt: now,
+            lastSeen: now,
           };
-        }
-        const trimmed = sanitizeName(nombre);
-        if (!trimmed) return { ok: false, error: "El nombre es obligatorio." };
-        if (!categoria) return { ok: false, error: "Seleccione una categoría." };
-        if (!Number.isFinite(tarifaDia) || tarifaDia <= 0) {
-          return { ok: false, error: "La tarifa diaria debe ser mayor a 0." };
-        }
-        if (tarifaDia > 9999) {
-          return { ok: false, error: "La tarifa diaria excede el máximo permitido." };
-        }
-        const dup = get().equipos.some(
-          (e) => e.nombre.toLowerCase() === trimmed.toLowerCase() && e.estado !== "baja",
-        );
-        if (dup) {
-          return { ok: false, error: "Ya existe un equipo con ese nombre." };
-        }
-        const n = get().nextEquipo;
-        const equipo: Equipo = {
-          id: `eq-${pad(n)}`,
-          codigo: `EQ-${pad(n)}`,
-          nombre: trimmed,
-          categoria,
-          tarifaDia: Math.round(tarifaDia * 100) / 100,
-          estado: "disponible",
-          registradoEn: todayIso(),
-        };
-        set({
-          equipos: [equipo, ...get().equipos],
-          nextEquipo: n + 1,
-          audit: pushAudit(get().audit, {
-            kind: "equipo_alta",
-            actor: session!.email,
-            rol: session!.rol,
-            detail: `${equipo.codigo} · ${equipo.nombre}`,
-          }),
-        });
-        return { ok: true, message: `Equipo ${equipo.codigo} registrado.` };
-      },
-      addAlquiler: ({ equipoId, clienteNombre, clienteDni, inicio, fin }) => {
-        const session = get().session;
-        if (!can(session?.rol, "alquileres")) {
-          get().deny("Alquiler denegado: sesión insuficiente.");
-          return { ok: false, error: "No tiene permiso para registrar alquileres." };
-        }
-        const nombre = sanitizeName(clienteNombre);
-        const dni = clienteDni.replace(/\D/g, "").slice(0, 8);
-        if (!nombre) return { ok: false, error: "El nombre del cliente es obligatorio." };
-        if (dni.length !== 8) {
-          return { ok: false, error: "El DNI debe tener 8 dígitos." };
-        }
-        if (!equipoId) return { ok: false, error: "Seleccione un equipo." };
-        if (!inicio || !fin) {
-          return { ok: false, error: "Indique las fechas de inicio y fin." };
-        }
-        if (fin < inicio) {
-          return { ok: false, error: "La fecha de fin debe ser posterior al inicio." };
-        }
-        const equipo = get().equipos.find((e) => e.id === equipoId);
-        if (!equipo) return { ok: false, error: "El equipo no existe." };
-        if (equipo.estado !== "disponible") {
-          return { ok: false, error: "El equipo no está disponible." };
-        }
-        const overlap = get().alquileres.some(
-          (a) =>
-            a.equipoId === equipoId &&
-            a.estado !== "cerrado" &&
-            datesOverlap(a.inicio, a.fin, inicio, fin),
-        );
-        if (overlap) {
-          return {
-            ok: false,
-            error: "El equipo no está disponible en las fechas seleccionadas.",
-          };
-        }
-        const dias = daysBetween(inicio, fin);
-        const n = get().nextAlquiler;
-        const alquiler: Alquiler = {
-          id: `alq-${pad(n)}`,
-          codigo: `ALQ-${pad(n)}`,
-          equipoId,
-          clienteNombre: nombre,
-          clienteDni: dni,
-          inicio,
-          fin,
-          estado: "activo",
-          creadoEn: todayIso(),
-          dias,
-          total: dias * equipo.tarifaDia,
-        };
-        set({
-          alquileres: [alquiler, ...get().alquileres],
-          nextAlquiler: n + 1,
-          equipos: get().equipos.map((e) =>
-            e.id === equipoId ? { ...e, estado: "alquilado" as const } : e,
-          ),
-          audit: pushAudit(get().audit, {
-            kind: "alquiler_alta",
-            actor: session!.email,
-            rol: session!.rol,
-            detail: `${alquiler.codigo} · ${equipo.codigo} · DNI ${dni.slice(0, 2)}****`,
-          }),
-        });
-        return { ok: true, message: `Alquiler ${alquiler.codigo} registrado.` };
-      },
-      devolver: ({ alquilerId, condicion, observaciones }) => {
-        const session = get().session;
-        if (!can(session?.rol, "devoluciones")) {
-          get().deny("Devolución denegada: sesión insuficiente.");
-          return { ok: false, error: "No tiene permiso para registrar devoluciones." };
-        }
-        const alquiler = get().alquileres.find((a) => a.id === alquilerId);
-        if (!alquiler) return { ok: false, error: "No se encontró el alquiler." };
-        if (alquiler.estado === "cerrado") {
-          return { ok: false, error: "Este alquiler ya fue cerrado." };
-        }
-        if (!condicion) return { ok: false, error: "Seleccione el estado del equipo." };
-        const notes = sanitizeText(observaciones, 400);
-        if ((condicion === "danado" || condicion === "perdido") && !notes) {
-          return {
-            ok: false,
-            error: "Las observaciones son obligatorias si el equipo está dañado o perdido.",
-          };
-        }
-        const nextEquipoEstado: EquipoEstado =
-          condicion === "bueno"
-            ? "disponible"
-            : condicion === "danado"
-              ? "mantenimiento"
-              : "baja";
-        const today = todayIso();
-        set({
-          alquileres: get().alquileres.map((a) =>
-            a.id === alquilerId
-              ? {
-                  ...a,
-                  estado: "cerrado" as const,
-                  devueltoEn: today,
-                  condicion,
-                  observaciones: notes,
-                }
-              : a,
-          ),
-          equipos: get().equipos.map((e) =>
-            e.id === alquiler.equipoId
-              ? {
-                  ...e,
-                  estado: nextEquipoEstado,
-                  mantenimientoDesde:
-                    nextEquipoEstado === "mantenimiento" ? today : undefined,
-                }
-              : e,
-          ),
-          audit: pushAudit(get().audit, {
-            kind: "devolucion",
-            actor: session!.email,
-            rol: session!.rol,
-            detail: `${alquiler.codigo} · ${condicion}`,
-          }),
-        });
-        return { ok: true, message: `Devolución de ${alquiler.codigo} registrada.` };
-      },
-      resetDemo: () => {
-        const session = get().session;
-        if (!can(session?.rol, "demo_reset")) {
-          get().deny("Reset de demostración denegado: solo Administrador.");
-          return { ok: false, error: "Solo el administrador puede restablecer la demostración." };
-        }
-        const data = initialData();
-        set({
-          ...data,
-          session,
-          audit: pushAudit(get().audit, {
-            kind: "demo_reset",
-            actor: session!.email,
-            rol: session!.rol,
-            detail: "Inventario y alquileres restaurados",
-          }),
-        });
-        return { ok: true, message: "Datos de demostración restaurados." };
-      },
-    }),
+          const { [key]: _drop, ...restLocks } = get().lockouts;
+          set({
+            session,
+            lockouts: restLocks,
+            notice: null,
+            audit: pushAudit(get().audit, {
+              kind: "login_ok",
+              actor: session.email,
+              rol: session.rol,
+              detail: `Inicio de sesión (${session.rol}) · JWT emitido por el servidor`,
+            }),
+          });
+          void get().refresh();
+          return { ok: true, session };
+        },
+        logout: (reason) => {
+          const session = get().session;
+          set({
+            session: null,
+            equipos: [],
+            alquileres: [],
+            incidentes: [],
+            soporte: [],
+            lastSync: null,
+            notice: reason ?? null,
+            audit: session
+              ? pushAudit(get().audit, {
+                  kind: "logout",
+                  actor: session.email,
+                  rol: session.rol,
+                  detail: reason ?? "Cierre de sesión",
+                })
+              : get().audit,
+          });
+        },
+        refresh: async () => {
+          if (!get().session) return;
+          set({ syncing: true, syncError: null });
+          try {
+            const t = token();
+            const [equipos, alquileres, categorias] = await Promise.all([
+              apiCall<ApiEquipo[]>("/api/equipos", t),
+              apiCall<ApiAlquiler[]>("/api/alquileres", t),
+              apiCall<ApiCategoria[]>("/api/categorias", t),
+            ]);
+            set({
+              equipos: equipos.map(toEquipo),
+              alquileres: alquileres.map(toAlquiler),
+              categorias: [...categorias].sort((a, b) => a.nombre.localeCompare(b.nombre)),
+              syncing: false,
+              lastSync: Date.now(),
+            });
+          } catch (err) {
+            if (handleAuthError(err)) return;
+            set({
+              syncing: false,
+              syncError: errorText(err, "No se pudieron cargar los datos del servidor."),
+            });
+          }
+        },
+        refreshIncidentes: async () => {
+          const session = get().session;
+          if (!session) return;
+          try {
+            const t = token();
+            const incidentes = await apiCall<Ticket[]>("/api/incidentes", t);
+            set({ incidentes });
+            if (can(session.rol, "incidentes_gestion") && get().soporte.length === 0) {
+              const soporte = await apiCall<UsuarioSoporte[]>("/api/incidentes/soporte", t);
+              set({ soporte });
+            }
+          } catch (err) {
+            if (handleAuthError(err)) return;
+            set({ syncError: errorText(err, "No se pudieron cargar los incidentes.") });
+          }
+        },
+        addEquipo: async ({ nombre, categoriaId, tarifaDia }) => {
+          const session = get().session;
+          if (!can(session?.rol, "inventario_alta")) {
+            get().deny("Alta de equipo denegada: se requiere Supervisora o Administrador.");
+            return {
+              ok: false,
+              error: "No tiene permiso para registrar equipos. Use una cuenta de Supervisora o Administrador.",
+            };
+          }
+          const trimmed = sanitizeName(nombre);
+          if (!trimmed) return { ok: false, error: "El nombre es obligatorio." };
+          if (!categoriaId) return { ok: false, error: "Seleccione una categoría." };
+          if (!Number.isFinite(tarifaDia) || tarifaDia <= 0) {
+            return { ok: false, error: "La tarifa diaria debe ser mayor a 0." };
+          }
+          if (tarifaDia > 9999) {
+            return { ok: false, error: "La tarifa diaria excede el máximo permitido." };
+          }
+          try {
+            const creado = await apiCall<ApiEquipo>(
+              "/api/equipos",
+              token(),
+              {
+                method: "POST",
+                body: { nombre: trimmed, categoriaId, tarifaDia: Math.round(tarifaDia * 100) / 100 },
+              },
+              "No se pudo registrar el equipo.",
+            );
+            set({
+              equipos: [toEquipo(creado), ...get().equipos],
+              audit: pushAudit(get().audit, {
+                kind: "equipo_alta",
+                actor: session!.email,
+                rol: session!.rol,
+                detail: `${creado.codigo} · ${creado.nombre}`,
+              }),
+            });
+            void get().refresh();
+            return { ok: true, message: `Equipo ${creado.codigo} registrado en la base de datos.` };
+          } catch (err) {
+            handleAuthError(err);
+            return { ok: false, error: errorText(err, "No se pudo registrar el equipo.") };
+          }
+        },
+        addAlquiler: async ({ equipoId, clienteNombre, clienteDni, inicio, fin }) => {
+          const session = get().session;
+          if (!can(session?.rol, "alquileres")) {
+            get().deny("Alquiler denegado: sesión insuficiente.");
+            return { ok: false, error: "No tiene permiso para registrar alquileres." };
+          }
+          const nombre = sanitizeName(clienteNombre);
+          const dni = clienteDni.replace(/\D/g, "").slice(0, 8);
+          if (!nombre) return { ok: false, error: "El nombre del cliente es obligatorio." };
+          if (dni.length !== 8) return { ok: false, error: "El DNI debe tener 8 dígitos." };
+          if (!equipoId) return { ok: false, error: "Seleccione un equipo." };
+          if (!inicio || !fin) return { ok: false, error: "Indique las fechas de inicio y fin." };
+          if (fin <= inicio) {
+            return { ok: false, error: "La fecha de fin debe ser posterior al inicio." };
+          }
+          try {
+            const creado = await apiCall<ApiAlquiler>(
+              "/api/alquileres",
+              token(),
+              {
+                method: "POST",
+                body: { equipoId: Number(equipoId), clienteNombre: nombre, clienteDni: dni, inicio, fin },
+              },
+              "No se pudo registrar el alquiler.",
+            );
+            set({
+              audit: pushAudit(get().audit, {
+                kind: "alquiler_alta",
+                actor: session!.email,
+                rol: session!.rol,
+                detail: `${creado.codigo} · ${creado.equipoCodigo} · DNI ${dni.slice(0, 2)}****`,
+              }),
+            });
+            await get().refresh();
+            return {
+              ok: true,
+              message: `Alquiler ${creado.codigo} registrado. Total calculado por el servidor: S/ ${Number(creado.total).toFixed(2)}.`,
+            };
+          } catch (err) {
+            handleAuthError(err);
+            return { ok: false, error: errorText(err, "No se pudo registrar el alquiler.") };
+          }
+        },
+        devolver: async ({ alquilerId, condicion, observaciones }) => {
+          const session = get().session;
+          if (!can(session?.rol, "devoluciones")) {
+            get().deny("Devolución denegada: sesión insuficiente.");
+            return { ok: false, error: "No tiene permiso para registrar devoluciones." };
+          }
+          if (!condicion) return { ok: false, error: "Seleccione el estado del equipo." };
+          const notes = sanitizeText(observaciones, 250);
+          if ((condicion === "danado" || condicion === "perdido") && !notes) {
+            return {
+              ok: false,
+              error: "Las observaciones son obligatorias si el equipo está dañado o perdido.",
+            };
+          }
+          try {
+            const r = await apiCall<ApiAlquiler>(
+              `/api/alquileres/${encodeURIComponent(alquilerId)}/devolucion`,
+              token(),
+              { method: "POST", body: { condicion: condicion.toUpperCase(), observaciones: notes } },
+              "No se pudo registrar la devolución.",
+            );
+            set({
+              audit: pushAudit(get().audit, {
+                kind: "devolucion",
+                actor: session!.email,
+                rol: session!.rol,
+                detail: `${r.codigo} · ${condicion}`,
+              }),
+            });
+            await get().refresh();
+            const mora = Number(r.mora ?? 0);
+            return {
+              ok: true,
+              message:
+                mora > 0
+                  ? `Devolución de ${r.codigo} registrada. Mora por atraso: S/ ${mora.toFixed(2)}.`
+                  : `Devolución de ${r.codigo} registrada.`,
+            };
+          } catch (err) {
+            handleAuthError(err);
+            return { ok: false, error: errorText(err, "No se pudo registrar la devolución.") };
+          }
+        },
+        addIncidente: async (input) => {
+          const session = get().session;
+          if (!can(session?.rol, "incidentes")) {
+            return { ok: false, error: "Inicie sesión para reportar un incidente." };
+          }
+          const titulo = sanitizeText(input.titulo, 120);
+          const descripcion = sanitizeText(input.descripcion, 1000);
+          if (titulo.length < 5) return { ok: false, error: "El título debe tener al menos 5 caracteres." };
+          if (descripcion.length < 10) {
+            return { ok: false, error: "Describa el problema con al menos 10 caracteres." };
+          }
+          try {
+            const t = await apiCall<Ticket>(
+              "/api/incidentes",
+              token(),
+              { method: "POST", body: { ...input, titulo, descripcion } },
+              "No se pudo registrar el incidente.",
+            );
+            set({
+              incidentes: [t, ...get().incidentes],
+              audit: pushAudit(get().audit, {
+                kind: "incidente_alta",
+                actor: session!.email,
+                rol: session!.rol,
+                detail: `${t.codigo} · ${t.prioridad}`,
+              }),
+            });
+            return {
+              ok: true,
+              message: `Ticket ${t.codigo} registrado con prioridad ${t.prioridad} (${t.prioridadNombre}). Soporte responde antes de ${t.venceRespuesta.slice(11, 16)}.`,
+            };
+          } catch (err) {
+            handleAuthError(err);
+            return { ok: false, error: errorText(err, "No se pudo registrar el incidente.") };
+          }
+        },
+        updateIncidente: async (id, input) => {
+          const session = get().session;
+          try {
+            const body: TicketUpdate = {};
+            if (input.estado) body.estado = input.estado;
+            if (input.asignadoAId) body.asignadoAId = input.asignadoAId;
+            if (input.solucion) body.solucion = sanitizeText(input.solucion, 1000);
+            if (input.comentario) body.comentario = sanitizeText(input.comentario, 500);
+            const t = await apiCall<Ticket>(
+              `/api/incidentes/${id}`,
+              token(),
+              { method: "PUT", body },
+              "No se pudo actualizar el ticket.",
+            );
+            set({
+              incidentes: get().incidentes.map((x) => (x.id === id ? t : x)),
+              audit: pushAudit(get().audit, {
+                kind: "incidente_gestion",
+                actor: session?.email ?? "anónimo",
+                rol: session?.rol,
+                detail: `${t.codigo} → ${t.estadoNombre}`,
+              }),
+            });
+            return { ok: true, message: `Ticket ${t.codigo} actualizado (${t.estadoNombre}).` };
+          } catch (err) {
+            handleAuthError(err);
+            return { ok: false, error: errorText(err, "No se pudo actualizar el ticket.") };
+          }
+        },
+        getIncidente: async (id) => {
+          try {
+            return await apiCall<Ticket>(`/api/incidentes/${id}`, token());
+          } catch (err) {
+            handleAuthError(err);
+            return null;
+          }
+        },
+      };
+    },
     {
-      name: "rentamax-v2",
+      name: "rentamax-v3",
       skipHydration: true,
+      // Solo se guardan en el navegador la sesión (JWT), la bitácora local y los bloqueos de login.
+      // Inventario, alquileres e incidentes viven en MySQL y se piden al API.
       partialize: (s) => ({
         session: s.session,
-        equipos: s.equipos,
-        alquileres: s.alquileres,
-        nextEquipo: s.nextEquipo,
-        nextAlquiler: s.nextAlquiler,
         audit: s.audit,
         lockouts: s.lockouts,
       }),
@@ -820,4 +796,4 @@ export function selectAlerts(equipos: Equipo[], alquileres: Alquiler[]): AlertIt
   return alerts;
 }
 
-export const CATEGORIAS: Categoria[] = ["Herramienta", "Maquinaria", "Estructura"];
+

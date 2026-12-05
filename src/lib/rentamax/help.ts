@@ -30,8 +30,12 @@ export const NAV_GUIDE = [
     body: "Elija Bueno (vuelve a disponible), Dañado (mantenimiento) o Perdido (baja). Dañado y perdido exigen observaciones.",
   },
   {
-    title: "6. Ayuda",
-    body: "El botón “?” abre esta guía. En Seguridad (solo admin) está la bitácora de accesos y denegaciones.",
+    title: "6. Incidentes",
+    body: "Si algo falla, repórtelo en Incidentes: el sistema calcula la prioridad (P1 a P4) con el impacto y la urgencia y muestra el plazo de atención. Soporte lo asigna, lo resuelve y usted confirma el cierre.",
+  },
+  {
+    title: "7. Ayuda",
+    body: "El botón “?” abre esta guía. “Sincronizar” vuelve a leer los datos del servidor. En Seguridad (solo admin) está la bitácora de accesos y denegaciones.",
   },
 ];
 
@@ -42,11 +46,12 @@ export const ROLE_GUIDE: Record<Rol, { sees: string[]; hidden: string[] }> = {
       "Inventario en modo consulta",
       "Registrar alquileres y devoluciones",
       "DNI enmascarado (privacidad)",
+      "Reportar incidentes y ver sus propios tickets",
     ],
     hidden: [
       "Alta de equipos",
       "Bitácora de seguridad",
-      "Restablecer datos de demostración",
+      "Gestión de tickets de otros usuarios",
       "DNI completo del cliente",
     ],
   },
@@ -56,14 +61,15 @@ export const ROLE_GUIDE: Record<Rol, { sees: string[]; hidden: string[] }> = {
       "Alta de equipos",
       "Alquileres y devoluciones",
       "DNI completo",
+      "Gestión de incidentes (asignar, resolver) y SLA",
     ],
-    hidden: ["Bitácora de seguridad", "Restablecer la demostración"],
+    hidden: ["Bitácora de seguridad"],
   },
   Administrador: {
     sees: [
       "Todo el sistema",
       "Bitácora de autenticación y accesos denegados",
-      "Restablecer datos de demostración",
+      "Gestión de incidentes (soporte N3), incluidos los tickets automáticos del monitoreo",
     ],
     hidden: ["Nada: es el perfil de control total"],
   },
@@ -118,7 +124,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     problem: "Nombre vacío, tarifa inválida, duplicado, o su rol no permite altas.",
     steps: [
       "Solo Supervisora y Administrador dan de alta equipos.",
-      "El nombre no puede repetirse (sin importar mayúsculas).",
+      "Elija una categoría de la lista (vienen de la base de datos).",
       "La tarifa diaria debe ser mayor a 0.",
       "No pegue HTML: el texto se sanitiza contra XSS.",
     ],
@@ -138,29 +144,41 @@ export const HELP_TOPICS: HelpTopic[] = [
     title: "Me cerró la sesión solo",
     problem: "Caducidad por inactividad (30 min) o tiempo máximo (8 h).",
     steps: [
-      "Vuelva a iniciar sesión. No se pierden inventario ni alquileres.",
+      "Vuelva a iniciar sesión. No se pierden inventario ni alquileres: están guardados en el servidor.",
       "Cualquier clic o tecla dentro de la app renueva la inactividad.",
     ],
   },
   {
-    id: "demo",
-    title: "Quiero volver a los datos de ejemplo",
-    problem: "Los cambios de prueba dejaron el inventario distinto al de la demo.",
+    id: "sincronizar",
+    title: "No veo un cambio que hizo otra persona",
+    problem: "Los datos viven en el servidor (MySQL) y se cargan al entrar.",
     steps: [
-      "Entre como Administrador.",
-      "Use el botón Demo en la barra superior. Pedirá confirmación.",
-      "Se restauran los 12 equipos y los alquileres de ejemplo, incluida ALQ-104 atrasada.",
+      "Pulse Sincronizar en la barra superior para volver a leer inventario y alquileres.",
+      "Si aparece un aviso rojo de conexión, espere un minuto (el servidor puede estar despertando) y pulse Reintentar.",
+      "Si el aviso continúa, repórtelo en Incidentes con impacto Alto.",
     ],
-    roles: ["Administrador"],
+  },
+  {
+    id: "incidente",
+    title: "¿Cómo reporto una falla del sistema?",
+    problem: "Algo no funciona: error, lentitud o datos que no cargan.",
+    steps: [
+      "Abra Incidentes y complete título, qué pasó y el módulo afectado.",
+      "Elija el impacto (a cuántos afecta) y la urgencia (qué tan rápido se necesita). El sistema calcula la prioridad.",
+      "P1 se responde en 15 minutos, P2 en 1 hora, P3 en 4 horas y P4 en 8 horas.",
+      "Cuando soporte lo marque como Resuelto, confirme el cierre o reábralo si sigue fallando.",
+    ],
   },
 ];
 
 export const DEMO_WALKTHROUGH = [
-  "Inicie como Operador y registre un alquiler con DNI de 8 dígitos.",
+  "Inicie como Operador y registre un alquiler con DNI de 8 dígitos: el total lo calcula el servidor y queda en MySQL.",
   "Intente un DNI de 7 dígitos: debe rechazarse.",
   "Cierre sesión e intente 5 veces mal: debe bloquear 2 minutos.",
   "Entre como Supervisora y registre un equipo nuevo.",
   "Como Operador, abra “Registrar equipo”: debe denegar el acceso.",
   "Devuelva un equipo Dañado con observaciones y vea que pasa a mantenimiento.",
+  "Como Operador, reporte un incidente en Incidentes y vea la prioridad calculada.",
+  "Como Supervisora, asigne el ticket, márquelo resuelto con la solución y muestre el SLA.",
   "Como Admin, abra Seguridad y muestre la bitácora (login, denegaciones, altas).",
 ];

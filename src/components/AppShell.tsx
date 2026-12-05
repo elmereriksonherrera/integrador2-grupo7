@@ -1,13 +1,14 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   Boxes,
   CircleHelp,
   ClipboardCheck,
   LayoutDashboard,
+  LifeBuoy,
   LogOut,
   Menu,
-  RotateCcw,
+  RefreshCw,
   Shield,
   Truck,
   X,
@@ -20,7 +21,14 @@ import { useRentaStore } from "@/lib/rentamax/store";
 import { cn } from "@/lib/utils";
 
 const NAV: {
-  to: "/dashboard" | "/inventario" | "/alquileres" | "/devoluciones" | "/seguridad" | "/ayuda";
+  to:
+    | "/dashboard"
+    | "/inventario"
+    | "/alquileres"
+    | "/devoluciones"
+    | "/incidentes"
+    | "/seguridad"
+    | "/ayuda";
   label: string;
   icon: typeof LayoutDashboard;
   permission: Permission;
@@ -30,6 +38,7 @@ const NAV: {
   { to: "/inventario", label: "Inventario", icon: Boxes, permission: "inventario_ver", group: "operacion" },
   { to: "/alquileres", label: "Alquileres", icon: Truck, permission: "alquileres", group: "operacion" },
   { to: "/devoluciones", label: "Devoluciones", icon: ClipboardCheck, permission: "devoluciones", group: "operacion" },
+  { to: "/incidentes", label: "Incidentes", icon: LifeBuoy, permission: "incidentes", group: "sistema" },
   { to: "/seguridad", label: "Seguridad", icon: Shield, permission: "seguridad", group: "sistema" },
   { to: "/ayuda", label: "Ayuda", icon: CircleHelp, permission: "ayuda", group: "sistema" },
 ];
@@ -109,28 +118,26 @@ export function AppShell({
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const session = useRentaStore((s) => s.session);
   const logout = useRentaStore((s) => s.logout);
-  const resetDemo = useRentaStore((s) => s.resetDemo);
+  const refresh = useRentaStore((s) => s.refresh);
+  const syncing = useRentaStore((s) => s.syncing);
+  const syncError = useRentaStore((s) => s.syncError);
+  const lastSync = useRentaStore((s) => s.lastSync);
   const notice = useRentaStore((s) => s.notice);
   const clearNotice = useRentaStore((s) => s.clearNotice);
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
-  const isAdmin = can(session?.rol, "demo_reset");
+  const hasSession = Boolean(session);
+
+  // Los datos se piden al API (MySQL) al entrar a cualquier pantalla si aun no se cargaron.
+  useEffect(() => {
+    if (hasSession && lastSync === null && !syncing) void refresh();
+  }, [hasSession, lastSync, syncing, refresh]);
 
   function handleLogout() {
     logout("Cierre de sesión");
     void navigate({ to: "/login" });
   }
 
-  function handleReset() {
-    if (
-      !window.confirm(
-        "Esto restaura inventario y alquileres de demostración. No borra la bitácora de seguridad. ¿Continuar?",
-      )
-    ) {
-      return;
-    }
-    resetDemo();
-  }
 
   return (
     <div className="min-h-screen bg-canvas lg:grid lg:grid-cols-[248px_1fr]">
@@ -207,24 +214,37 @@ export function AppShell({
                 <CircleHelp className="size-4" />
               </Link>
             </Button>
-            {isAdmin ? (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="max-sm:hidden text-muted"
-                onClick={handleReset}
-                title="Restablecer datos de demostración"
-              >
-                <RotateCcw className="size-3.5" />
-                Demo
-              </Button>
-            ) : null}
+            <Button
+              variant="ghost"
+              size="sm"
+              className="max-sm:hidden text-muted"
+              onClick={() => void refresh()}
+              disabled={syncing}
+              title="Volver a leer los datos del servidor"
+            >
+              <RefreshCw className={cn("size-3.5", syncing && "animate-spin")} />
+              {syncing ? "Sincronizando" : "Sincronizar"}
+            </Button>
             <Button variant="ghost" size="sm" onClick={handleLogout}>
               <LogOut className="size-3.5" />
               <span className="hidden sm:inline">Salir</span>
             </Button>
           </div>
         </header>
+        {syncError ? (
+          <div
+            role="alert"
+            className="flex items-start justify-between gap-3 border-b border-danger/20 bg-danger-soft px-4 py-2.5 text-sm text-danger sm:px-6"
+          >
+            <p>
+              {syncError} Si el servidor estuvo inactivo puede tardar hasta un minuto en
+              despertar. Si el problema sigue, repórtelo en Incidentes.
+            </p>
+            <button className="shrink-0 font-semibold" onClick={() => void refresh()}>
+              Reintentar
+            </button>
+          </div>
+        ) : null}
         {notice ? (
           <div className="flex items-start justify-between gap-3 border-b border-warning/20 bg-warning-soft px-4 py-2.5 text-sm text-warning sm:px-6">
             <p>{notice}</p>

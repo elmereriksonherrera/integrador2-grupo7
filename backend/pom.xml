@@ -14,7 +14,7 @@
 
     <groupId>pe.utp</groupId>
     <artifactId>rentamax-backend</artifactId>
-    <version>0.2.0</version>
+    <version>1.0.0</version>
     <name>RentaMax Backend</name>
     <description>API REST de RentaMax (Grupo 07) - Seguridad, inventario y base de datos</description>
 
@@ -79,6 +79,17 @@
             <groupId>io.jsonwebtoken</groupId>
             <artifactId>jjwt-jackson</artifactId>
             <version>${jjwt.version}</version>
+            <scope>runtime</scope>
+        </dependency>
+
+        <!-- UNIDAD 4 - Monitoreo: /actuator/health (sondas del balanceador) y /actuator/prometheus (metricas) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-registry-prometheus</artifactId>
             <scope>runtime</scope>
         </dependency>
 

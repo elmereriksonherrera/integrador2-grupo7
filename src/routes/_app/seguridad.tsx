@@ -24,7 +24,8 @@ const KIND_LABEL: Record<AuditKind, string> = {
   equipo_alta: "Alta equipo",
   alquiler_alta: "Alquiler",
   devolucion: "Devolución",
-  demo_reset: "Reset demo",
+  incidente_alta: "Incidente",
+  incidente_gestion: "Gestión ticket",
 };
 
 function SeguridadPage() {
@@ -46,7 +47,9 @@ function SeguridadPage() {
             <li>Autorización por rol en UI y en el servidor (401 / 403)</li>
             <li>Bloqueo 2 min tras 5 intentos (fuerza bruta)</li>
             <li>Sesión: 30 min inactividad / 8 h máximo / vence el JWT</li>
-            <li>Sanitización XSS · DNI enmascarado para el operador</li>
+            <li>Sanitización XSS en front y validación @Pattern en el servidor</li>
+            <li>DNI cifrado en la BD (AES-256-GCM); el operador lo recibe enmascarado</li>
+            <li>Bloqueo de fila (FOR UPDATE) contra doble alquiler simultáneo</li>
           </ul>
         </article>
         <article className="rounded-[16px] bg-surface p-5 shadow-card lg:col-span-2">

@@ -20,7 +20,7 @@ function NuevoAlquilerPage() {
   const { equipo: preselect } = Route.useSearch();
   const addAlquiler = useRentaStore((s) => s.addAlquiler);
   const equipos = useRentaStore((s) => s.equipos);
-  const nextAlquiler = useRentaStore((s) => s.nextAlquiler);
+  const [saving, setSaving] = useState(false);
   const navigate = useNavigate();
 
   const disponibles = equipos.filter((e) => e.estado === "disponible");
@@ -35,21 +35,24 @@ function NuevoAlquilerPage() {
   const equipo = equipos.find((e) => e.id === equipoId);
   const summary = useMemo(() => {
     if (!inicio || !fin || !equipo) return null;
-    if (fin < inicio) return null;
+    if (fin <= inicio) return null;
     const dias = daysBetween(inicio, fin);
     return { dias, tarifa: equipo.tarifaDia, total: dias * equipo.tarifaDia };
   }, [inicio, fin, equipo]);
 
-  function onSubmit(e: FormEvent) {
+  async function onSubmit(e: FormEvent) {
     e.preventDefault();
+    if (saving) return;
     setError(null);
-    const result = addAlquiler({
+    setSaving(true);
+    const result = await addAlquiler({
       equipoId,
       clienteNombre,
       clienteDni,
       inicio,
       fin,
     });
+    setSaving(false);
     if (!result.ok) {
       setError(result.error);
       return;
@@ -60,7 +63,7 @@ function NuevoAlquilerPage() {
     }, 700);
   }
 
-  const preview = `ALQ-${String(nextAlquiler).padStart(3, "0")}`;
+  const preview = "Se asigna al guardar (ALQ-…)";
 
   return (
     <AppShell title="Nuevo alquiler">
@@ -70,7 +73,7 @@ function NuevoAlquilerPage() {
       >
         <div className="rounded-[18px] bg-surface p-5 shadow-card sm:p-7">
           <p className="text-sm text-muted">
-            Solo se listan equipos disponibles. El sistema bloquea cruces de fechas.
+            Solo se listan equipos disponibles. El servidor valida disponibilidad, bloquea cruces de fechas y calcula el total.
           </p>
           {error ? (
             <div
@@ -149,6 +152,7 @@ function NuevoAlquilerPage() {
                 type="date"
                 className="mt-1.5"
                 value={inicio}
+                min={todayIso()}
                 onChange={(e) => setInicio(e.target.value)}
                 required
               />
@@ -171,8 +175,8 @@ function NuevoAlquilerPage() {
             <Button variant="outline" asChild>
               <Link to="/alquileres">Cancelar</Link>
             </Button>
-            <Button type="submit" disabled={disponibles.length === 0}>
-              Registrar alquiler
+            <Button type="submit" disabled={disponibles.length === 0 || saving}>
+              {saving ? "Registrando…" : "Registrar alquiler"}
             </Button>
           </div>
         </div>

@@ -211,7 +211,9 @@ function tokenIdentityKey(token: string): string {
             .digest("base64url");
         }
       }
-    } catch {}
+    } catch {
+      // Sin clave de firma disponible: se usa el hash simple de abajo.
+    }
   }
   return createHash("sha256").update(token).digest("base64url");
 }
