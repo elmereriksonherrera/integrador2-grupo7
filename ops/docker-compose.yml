@@ -6,7 +6,7 @@
 #                                                   ▲  /actuator/prometheus (:9091, red interna)
 #   Prometheus ──(pull cada 15 s)──────────────────┘  ──► reglas ──► Alertmanager ──► webhook
 #        │                                                             └─► POST /api/monitoreo/alertas
-#        └──► Grafana (:3000, panel "RentaMax · Operación")                (ticket P1 automático)
+#        └──► Grafana (:3000, panel "RentaMax - Operacion del servicio")                (ticket P1 automático)
 #   db-backup: mysqldump cada 6 h ─► gzip ─► AES-256 ─► volumen "backups" (retención 14 días)
 #
 # Uso:   cd ops && ./scripts/preparar.sh && docker compose up -d --build
@@ -119,7 +119,7 @@ services:
       - ./blackbox/blackbox.yml:/etc/blackbox_exporter/config.yml:ro
 
   grafana:
-    image: grafana/grafana:11.3.0
+    image: grafana/grafana:10.4.12
     restart: unless-stopped
     ports:
       - "3000:3000"

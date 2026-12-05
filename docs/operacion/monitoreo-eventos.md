@@ -37,7 +37,7 @@ blackbox-exporter     -->  sondas sintéticas                               inhi
 
 Contra la fatiga de alertas: ventanas sostenidas (`for`), agrupación por `alertname + instance`, `repeat_interval` de 1 h, deduplicación en el backend (una alerta repetida agrega historial y no abre otro ticket), inhibición de warnings cuando el servicio completo está caído y runbook en cada alerta.
 
-## 4. Panel de Grafana "RentaMax · Operación"
+## 4. Panel de Grafana "RentaMax - Operacion del servicio"
 
 Provisionado automáticamente (`ops/grafana/dashboards/rentamax.json`). Incluye los 4 paneles mínimos pedidos en la Sesión 30:
 1. **Gauge CPU / RAM** por réplica con semáforo verde (< 70 %), ámbar y rojo (≥ 85 %).

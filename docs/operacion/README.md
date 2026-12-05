@@ -20,7 +20,7 @@ docker compose up -d --build       # MySQL + 3 réplicas + Nginx + Prometheus + 
 | Servicio | URL |
 |---|---|
 | API por el balanceador | http://localhost:8088/api/health |
-| Grafana (panel "RentaMax · Operación") | http://localhost:3000 |
+| Grafana (panel "RentaMax - Operacion del servicio") | http://localhost:3000 |
 | Prometheus (alertas y targets) | http://localhost:9090/alerts |
 | Alertmanager | http://localhost:9093 |
 
