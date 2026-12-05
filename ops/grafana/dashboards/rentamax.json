@@ -17,19 +17,6 @@
  },
  "panels": [
   {
-   "id": 1,
-   "type": "row",
-   "title": "Estado del servicio (SLA)",
-   "collapsed": false,
-   "gridPos": {
-    "x": 0,
-    "y": 0,
-    "w": 24,
-    "h": 1
-   },
-   "panels": []
-  },
-  {
    "id": 2,
    "type": "stat",
    "title": "Réplicas activas",
@@ -432,19 +419,6 @@
    }
   },
   {
-   "id": 8,
-   "type": "row",
-   "title": "Saturación (semáforo verde / ámbar / rojo)",
-   "collapsed": false,
-   "gridPos": {
-    "x": 0,
-    "y": 5,
-    "w": 24,
-    "h": 1
-   },
-   "panels": []
-  },
-  {
    "id": 9,
    "type": "gauge",
    "title": "CPU por réplica",
@@ -573,19 +547,6 @@
     },
     "overrides": []
    }
-  },
-  {
-   "id": 11,
-   "type": "row",
-   "title": "Golden Signals: tráfico, latencia y errores",
-   "collapsed": false,
-   "gridPos": {
-    "x": 0,
-    "y": 13,
-    "w": 24,
-    "h": 1
-   },
-   "panels": []
   },
   {
    "id": 12,
@@ -839,19 +800,6 @@
     },
     "overrides": []
    }
-  },
-  {
-   "id": 16,
-   "type": "row",
-   "title": "Negocio e incidentes",
-   "collapsed": false,
-   "gridPos": {
-    "x": 0,
-    "y": 30,
-    "w": 24,
-    "h": 1
-   },
-   "panels": []
   },
   {
    "id": 17,
@@ -1153,21 +1101,5 @@
     "overrides": []
    }
   }
- ],
- "annotations": {
-  "list": [
-   {
-    "builtIn": 1,
-    "datasource": {
-     "type": "grafana",
-     "uid": "-- Grafana --"
-    },
-    "enable": true,
-    "hide": true,
-    "iconColor": "rgba(0, 211, 255, 1)",
-    "name": "Annotations & Alerts",
-    "type": "dashboard"
-   }
-  ]
- }
+ ]
 }

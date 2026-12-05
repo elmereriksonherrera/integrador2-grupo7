@@ -205,6 +205,8 @@ def fase_operacion(p):
     am = os.environ.get("ALERTMANAGER")
     if graf:
         def grafana():
+            msgs = []
+            page.on("console", lambda m: msgs.append(f"{m.type}: {m.text}"))
             page.goto(f"{graf}/d/rentamax/rentamax?orgId=1&from=now-25m&to=now&kiosk", wait_until="networkidle")
             try:
                 page.get_by_text("Réplicas activas").first.wait_for(timeout=30000)
@@ -212,6 +214,11 @@ def fase_operacion(p):
                 print("grafana: no aparecio el panel 'Réplicas activas'", flush=True)
             page.wait_for_timeout(10000)
             foto(page, "30_grafana_dashboard")
+            page.goto(f"{graf}/d/rentamax/rentamax?orgId=1&from=now-25m&to=now", wait_until="networkidle")
+            page.wait_for_timeout(12000)
+            foto(page, "30b_grafana_dashboard_completo")
+            with open(f"{OUT}/grafana-console.txt", "w") as f:
+                f.write("\n".join(msgs[-80:]))
         paso("grafana", grafana)
     if prom:
         def prometheus():
