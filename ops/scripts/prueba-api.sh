@@ -45,7 +45,7 @@ caso "Listado contiene el nuevo equipo" "1" "$(jq "[.[]|select(.id==$EQ)]|length
 echo "--- Alquiler y devolución" | tee -a "$REPORTE"
 caso "Operador registra alquiler" 201 "$(pedir POST /api/alquileres "$TOP" "{\"equipoId\":$EQ,\"clienteNombre\":\"Rosa Quispe\",\"clienteDni\":\"40123456\",\"inicio\":\"$HOY\",\"fin\":\"$FIN\"}")"
 AL=$(jq -r .id /tmp/r.json)
-caso "Total calculado por el servidor (3 x 110.50)" "331.5" "$(jq -r .total /tmp/r.json)"
+caso "Total calculado por el servidor (3 x 110.50 = 331.50)" "true" "$(jq '.total == 331.5' /tmp/r.json)"
 caso "Operador recibe DNI enmascarado" "40****56" "$(jq -r .clienteDni /tmp/r.json)"
 caso "Mismo equipo otra vez -> 409 (ya no esta disponible)" 409 "$(pedir POST /api/alquileres "$TOP" "{\"equipoId\":$EQ,\"clienteNombre\":\"Otro Cliente\",\"clienteDni\":\"40999999\",\"inicio\":\"$HOY\",\"fin\":\"$FIN\"}")"
 caso "DNI de 7 digitos -> 400" 400 "$(pedir POST /api/alquileres "$TOP" "{\"equipoId\":$EQ,\"clienteNombre\":\"Otro\",\"clienteDni\":\"4012345\",\"inicio\":\"$HOY\",\"fin\":\"$FIN\"}")"

@@ -22,6 +22,16 @@ class TicketPrioridadTest {
     }
 
     @org.junit.jupiter.api.Test
+    @DisplayName("SLA: cumplido, incumplido y 'en plazo' (null) sin NullPointerException")
+    void sla() {
+        java.time.LocalDateTime vence = java.time.LocalDateTime.of(2026, 12, 10, 10, 15);
+        assertEquals(Boolean.TRUE, TicketService.evaluarSla(vence.minusMinutes(5), vence, vence.plusHours(1)));
+        assertEquals(Boolean.FALSE, TicketService.evaluarSla(vence.plusMinutes(5), vence, vence.plusHours(1)));
+        assertEquals(Boolean.FALSE, TicketService.evaluarSla(null, vence, vence.plusMinutes(1)));
+        org.junit.jupiter.api.Assertions.assertNull(TicketService.evaluarSla(null, vence, vence.minusMinutes(1)));
+    }
+
+    @org.junit.jupiter.api.Test
     @DisplayName("Valores fuera de la matriz se rechazan con 400")
     void invalido() {
         assertThrows(ResponseStatusException.class, () -> TicketService.prioridadPara("CRITICO", "YA"));

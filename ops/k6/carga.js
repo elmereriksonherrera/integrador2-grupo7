@@ -1,3 +1,4 @@
+/* global __ENV */
 // =====================================================================================
 // Prueba de carga y escalabilidad con k6 (Sesión 30, taller paso 2).
 //   docker run --rm --network host -v $PWD/k6:/k6 -e BASE_URL=http://localhost:8088 \

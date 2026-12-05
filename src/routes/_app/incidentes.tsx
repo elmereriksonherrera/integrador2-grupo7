@@ -35,8 +35,8 @@ const MATRIZ: Record<string, Ticket["prioridad"]> = {
 };
 
 const SLA_TEXTO: Record<Ticket["prioridad"], string> = {
-  P1: "Crítico · respuesta 15 min · solución 4 h · escala a N3",
-  P2: "Alto · respuesta 1 h · solución 8 h · escala a N2",
+  P1: "Crítico · respuesta 15 min · solución 2 h · escala a N3",
+  P2: "Alto · respuesta 1 h · solución 6 h · escala a N2",
   P3: "Medio · respuesta 4 h · solución 24 h · N1",
   P4: "Bajo · respuesta 8 h · solución 72 h · N1",
 };

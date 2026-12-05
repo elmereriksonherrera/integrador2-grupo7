@@ -59,7 +59,7 @@ jobs:
                 await github.rest.issues.create({ owner: context.repo.owner, repo: context.repo.repo, title: titulo,
                   labels: ["incidente", "monitoreo", "prioridad:P1"],
                   body: `**Incidente P1 creado automáticamente por el monitoreo sintético.**\n\n${detalle}\n\n` +
-                        `Runbook: docs/operacion/runbooks.md#produccionnodisponible\nSLA: respuesta 15 min, solución 4 h.` });
+                        `Runbook: docs/operacion/runbooks.md#produccionnodisponible\nSLA: respuesta 15 min, solución 2 h.` });
               }
               core.setFailed("Producción no disponible");
             } else if (actual) {

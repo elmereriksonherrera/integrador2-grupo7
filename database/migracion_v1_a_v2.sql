@@ -126,10 +126,11 @@ CREATE TABLE IF NOT EXISTS ticket_historial (
 
 CREATE INDEX idx_historial_ticket ON ticket_historial (ticket_id);
 
--- Catálogos (matriz de priorización de la Sesión 27: P1 < 15 min de respuesta, P2 en 1 h)
+-- Catálogos. Coherentes con la matriz de severidad del APF1 (P1: respuesta < 15 min y MTTR < 2 h;
+-- P2: respuesta < 1 h y MTTR < 6 h) y con la Sesión 27. P3/P4 se detallan para el Proyecto Final.
 INSERT IGNORE INTO ticket_prioridad (codigo, nombre, sla_respuesta_min, sla_resolucion_min, nivel_soporte) VALUES
-    ('P1', 'Crítico', 15,   240,  'N3'),
-    ('P2', 'Alto',    60,   480,  'N2'),
+    ('P1', 'Crítico', 15,   120,  'N3'),
+    ('P2', 'Alto',    60,   360,  'N2'),
     ('P3', 'Medio',   240,  1440, 'N1'),
     ('P4', 'Bajo',    480,  4320, 'N1');
 

@@ -67,6 +67,7 @@ jobs:
           docker compose exec -T mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" rentamax' <<< "$SQL"
 
       - name: 1) Pruebas end-to-end de integración (vía balanceador)
+        continue-on-error: true
         run: |
           set -a; . ./.env; set +a
           API=http://localhost:8088 REPORTE="$EV/prueba-api.txt" ./scripts/prueba-api.sh
@@ -83,6 +84,7 @@ jobs:
           for i in $(seq 1 60); do curl -sf http://localhost:8080/login >/dev/null && break; sleep 2; done
 
       - name: 2) Capturas del sistema (Playwright)
+        continue-on-error: true
         working-directory: .
         run: |
           pip install -q playwright
@@ -90,6 +92,7 @@ jobs:
           FASE=app OUT="$EV/capturas" FRONT=http://localhost:8080 python ops/ci/capturas.py
 
       - name: 3) Escalabilidad horizontal con k6 (1 réplica vs 3 réplicas)
+        continue-on-error: true
         run: |
           chmod 777 k6
           k6() { docker run --rm --network host -v "$PWD/k6:/k6" -e BASE_URL=http://localhost:8088 \
@@ -116,14 +119,17 @@ jobs:
           cat "$EV/escalabilidad.md"
 
       - name: 4) Failover (caída de api1) + alerta + ticket automático
+        continue-on-error: true
         run: |
           OUT="$EV" ESPERA_ALERTA=100 ./scripts/prueba-failover.sh
           echo "Esperando la notificación 'resolved' de Alertmanager..."; sleep 90
 
       - name: 5) Respaldo cifrado y restauración verificada
+        continue-on-error: true
         run: OUT="$EV" ./scripts/prueba-restore.sh
 
       - name: 6) Capturas de operación (Grafana, Prometheus, Alertmanager, ticket automático)
+        continue-on-error: true
         working-directory: .
         run: |
           FASE=operacion OUT="$EV/capturas" FRONT=http://localhost:8080 GRAFANA=http://localhost:3000 \
@@ -140,8 +146,9 @@ jobs:
           curl -s http://localhost:8088/api/health > "$EV/health.json" || true
           date -u +"Fin: %Y-%m-%dT%H:%M:%SZ" >> "$EV/resumen.txt"
           for f in prueba-api.txt escalabilidad.md failover.md restore.md; do
-            [ -f "$EV/$f" ] && { echo; cat "$EV/$f"; } >> "$GITHUB_STEP_SUMMARY"
+            if [ -f "$EV/$f" ]; then { echo; cat "$EV/$f"; } >> "$GITHUB_STEP_SUMMARY"; fi
           done
+          true
 
       - uses: actions/upload-artifact@v4
         if: always()

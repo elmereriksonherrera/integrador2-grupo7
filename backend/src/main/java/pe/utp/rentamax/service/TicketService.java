@@ -273,6 +273,20 @@ public class TicketService {
         }
     }
 
+    /**
+     * true = se cumplio a tiempo; false = se incumplio (o ya vencio sin atencion);
+     * null = aun no hay atencion y el plazo sigue corriendo.
+     */
+    static Boolean evaluarSla(LocalDateTime atendido, LocalDateTime vence, LocalDateTime ahora) {
+        if (atendido != null) {
+            return Boolean.valueOf(!atendido.isAfter(vence));
+        }
+        if (ahora.isAfter(vence)) {
+            return Boolean.FALSE;
+        }
+        return null;
+    }
+
     private static void marcarRespuesta(Ticket t, LocalDateTime ahora) {
         if (t.getPrimeraRespuesta() == null) t.setPrimeraRespuesta(ahora);
     }
@@ -287,10 +301,8 @@ public class TicketService {
         LocalDateTime venceResp = t.getCreadoEn().plusMinutes(p.getSlaRespuestaMin());
         LocalDateTime venceResol = t.getCreadoEn().plusMinutes(p.getSlaResolucionMin());
         LocalDateTime ahora = LocalDateTime.now(clock);
-        Boolean slaResp = t.getPrimeraRespuesta() != null ? !t.getPrimeraRespuesta().isAfter(venceResp)
-                : ahora.isAfter(venceResp) ? Boolean.FALSE : null;
-        Boolean slaResol = t.getResueltoEn() != null ? !t.getResueltoEn().isAfter(venceResol)
-                : ahora.isAfter(venceResol) ? Boolean.FALSE : null;
+        Boolean slaResp = evaluarSla(t.getPrimeraRespuesta(), venceResp, ahora);
+        Boolean slaResol = evaluarSla(t.getResueltoEn(), venceResol, ahora);
         Long minutos = t.getResueltoEn() == null ? null : Duration.between(t.getCreadoEn(), t.getResueltoEn()).toMinutes();
         List<TicketResponse.Evento> eventos = conHistorial
                 ? t.getHistorial().stream().map(h -> new TicketResponse.Evento(h.getFecha(), h.getActor(), h.getAccion(), h.getDetalle())).toList()
