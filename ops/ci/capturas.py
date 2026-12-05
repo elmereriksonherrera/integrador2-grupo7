@@ -225,6 +225,18 @@ def fase_operacion(p):
             page.goto(f"{prom}/alerts", wait_until="networkidle")
             page.wait_for_timeout(2000)
             foto(page, "31_prometheus_alertas")
+            import urllib.parse as up
+            consultas = [
+                ("35_prometheus_rps_por_replica", 'sum by (instance) (rate(http_server_requests_seconds_count{job="rentamax-api",uri!~"/actuator.*"}[1m])) * 60'),
+                ("36_prometheus_latencia_p95", 'histogram_quantile(0.95, sum by (le, instance) (rate(http_server_requests_seconds_bucket{job="rentamax-api",uri!~"/actuator.*"}[1m])))'),
+                ("37_prometheus_replicas_up", 'up{job="rentamax-api"}'),
+                ("38_prometheus_cpu", 'process_cpu_usage{job="rentamax-api"}'),
+            ]
+            for nombre, q in consultas:
+                url = f"{prom}/graph?g0.expr={up.quote(q)}&g0.tab=0&g0.range_input=30m"
+                page.goto(url, wait_until="networkidle")
+                page.wait_for_timeout(3000)
+                foto(page, nombre, full=False)
             page.goto(f"{prom}/targets", wait_until="networkidle")
             page.wait_for_timeout(2000)
             foto(page, "32_prometheus_targets")
