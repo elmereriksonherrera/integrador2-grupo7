@@ -1,0 +1,24 @@
+digraph G {
+  graph [rankdir=LR, fontname="Liberation Sans", fontsize=11, bgcolor="white", pad=0.3, nodesep=0.35, ranksep=0.55, dpi=200];
+  node [shape=box, style="rounded,filled", fontname="Liberation Sans", fontsize=10, fillcolor="#FFFFFF", color="#1B2A4A", penwidth=1.3];
+  edge [fontname="Liberation Sans", fontsize=8.5, color="#4A5568"];
+  user [label="Usuarios\n(Operador, Supervisora,\nAdministrador)\nNavegador PC / móvil", shape=box, fillcolor="#FFF4EC", color="#E8620C"];
+  subgraph cluster_p { label="CAPA DE PRESENTACIÓN · Vercel (CDN, HTTPS)"; style="rounded,dashed"; color="#E8620C"; fontname="Liberation Sans"; fontsize=10;
+    front [label="Front-end React 19 + TanStack Start\nTypeScript · Tailwind · Zustand\nLogin, Dashboard, Inventario,\nAlquileres, Devoluciones, Incidentes"]; }
+  subgraph cluster_n { label="CAPA DE NEGOCIO · Render (Docker) / Nginx + 3 réplicas"; style="rounded,dashed"; color="#1B2A4A"; fontname="Liberation Sans"; fontsize=10;
+    lb [label="Nginx\nbalanceador + failover", fillcolor="#EEF2F8"];
+    api [label="API REST Spring Boot 3.4 · Java 21\nControlador → Servicio → Repositorio (JPA)\nSpring Security: JWT HS256 + RBAC\nBean Validation · AES-256-GCM · Actuator", fillcolor="#EEF2F8"]; }
+  subgraph cluster_d { label="CAPA DE DATOS · Aiven (SSL)"; style="rounded,dashed"; color="#2F855A"; fontname="Liberation Sans"; fontsize=10;
+    db [label="MySQL 8\n11 tablas (3FN)\nHikariCP · ddl-auto=validate", shape=cylinder, fillcolor="#F0FFF4"]; }
+  subgraph cluster_o { label="OPERACIÓN (Unidad 4)"; style="rounded"; color="#718096"; fontname="Liberation Sans"; fontsize=10;
+    prom [label="Prometheus\n(scrape 15 s)"]; graf [label="Grafana\npanel SLA"]; am [label="Alertmanager"]; bk [label="Respaldo cada 6 h\ngzip + AES-256"]; gh [label="GitHub Actions\nCI/CD · CodeQL · uptime"]; }
+  user -> front [label="HTTPS"];
+  front -> lb [label="JSON + Authorization:\nBearer JWT (CORS)"];
+  lb -> api;
+  api -> db [label="JDBC/TLS\nPrepared Statements"];
+  api -> prom [label="/actuator/prometheus", dir=back, style=dashed];
+  prom -> graf [style=dashed]; prom -> am [style=dashed];
+  am -> api [label="webhook → ticket P1", style=dashed, color="#C53030", fontcolor="#C53030"];
+  db -> bk [style=dashed];
+  gh -> api [label="deploy", style=dotted]; gh -> front [label="deploy", style=dotted];
+}
