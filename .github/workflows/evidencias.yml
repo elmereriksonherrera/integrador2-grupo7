@@ -142,6 +142,10 @@ jobs:
           docker compose logs --no-color nginx 2>&1 | grep -E 'upstream=' | tail -n 120 > "$EV/nginx-balanceo.log" || true
           docker compose logs --no-color api1 api2 api3 2>&1 | tail -n 400 > "$EV/api.log" || true
           docker compose logs --no-color db-backup alertmanager 2>&1 | tail -n 150 > "$EV/backup-alertmanager.log" || true
+          docker compose logs --no-color grafana 2>&1 | grep -iE "error|warn|dashboard|provision" | tail -n 80 > "$EV/grafana.log" || true
+          curl -s http://localhost:3000/api/search > "$EV/grafana-search.json" || true
+          curl -s -o /dev/null -w "produccion /api/health: HTTP %{http_code} en %{time_total}s\n" -m 120 https://rentamax-backend.onrender.com/api/health >> "$EV/resumen.txt" || echo "produccion: sin respuesta" >> "$EV/resumen.txt"
+          curl -s -o /dev/null -w "produccion front: HTTP %{http_code} en %{time_total}s\n" -m 60 https://integrador2-grupo7.vercel.app >> "$EV/resumen.txt" || true
           cp /tmp/front.log "$EV/front.log" 2>/dev/null || true
           curl -s http://localhost:8088/api/health > "$EV/health.json" || true
           date -u +"Fin: %Y-%m-%dT%H:%M:%SZ" >> "$EV/resumen.txt"

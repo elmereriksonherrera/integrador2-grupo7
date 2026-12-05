@@ -205,8 +205,12 @@ def fase_operacion(p):
     am = os.environ.get("ALERTMANAGER")
     if graf:
         def grafana():
-            page.goto(f"{graf}/d/rentamax/rentamax?orgId=1&from=now-20m&to=now&kiosk", wait_until="networkidle")
-            page.wait_for_timeout(8000)
+            page.goto(f"{graf}/d/rentamax/rentamax?orgId=1&from=now-25m&to=now&kiosk", wait_until="networkidle")
+            try:
+                page.get_by_text("Réplicas activas").first.wait_for(timeout=30000)
+            except Exception:
+                print("grafana: no aparecio el panel 'Réplicas activas'", flush=True)
+            page.wait_for_timeout(10000)
             foto(page, "30_grafana_dashboard")
         paso("grafana", grafana)
     if prom:
