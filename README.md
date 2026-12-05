@@ -47,7 +47,14 @@ Guion corto para el docente: está en **Ayuda → Guion para demostrar**.
 - Privacidad: DNI 45****12 para el operador.
 - Evidencia: bitácora en Seguridad (solo admin).
 
-Los datos de inventario y alquileres de la demo viven en el navegador (localStorage). Usuarios, roles y contraseñas viven solo en el backend (MySQL en Aiven).
+**Versión 1.0.0 (Proyecto Final):** inventario, alquileres, devoluciones e incidentes viven en MySQL y se leen y escriben a través del API. En el navegador solo queda la sesión (JWT) y la bitácora local.
+
+## Operación del servicio (Unidad 4)
+
+- Entorno con 3 réplicas, Nginx, Prometheus, Grafana, Alertmanager y respaldos: `ops/` (ver `docs/operacion/README.md`).
+- Gestión de incidentes, monitoreo, plan de continuidad, runbooks y post-mortem: `docs/operacion/`.
+- Puesta en producción de la v1.0.0 (migración de BD y secretos nuevos): `docs/operacion/puesta-en-produccion.md`.
+- Evidencias automáticas (pruebas, failover, restauración, capturas): workflow **Evidencias de operación** → rama `evidencias`.
 
 ## Configuración del front (variable de entorno)
 
