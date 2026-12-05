@@ -207,14 +207,16 @@ def fase_operacion(p):
         def grafana():
             msgs = []
             page.on("console", lambda m: msgs.append(f"{m.type}: {m.text}"))
-            page.goto(f"{graf}/d/rentamax/rentamax?orgId=1&from=now-25m&to=now&kiosk", wait_until="networkidle")
+            import json as _j, urllib.request as _u
+            ruta = _j.load(_u.urlopen(f"{graf}/api/dashboards/uid/rentamax"))["meta"]["url"]
+            page.goto(f"{graf}{ruta}?orgId=1&from=now-25m&to=now&kiosk", wait_until="networkidle")
             try:
                 page.get_by_text("Réplicas activas").first.wait_for(timeout=30000)
             except Exception:
                 print("grafana: no aparecio el panel 'Réplicas activas'", flush=True)
             page.wait_for_timeout(10000)
             foto(page, "30_grafana_dashboard")
-            page.goto(f"{graf}/d/rentamax/rentamax?orgId=1&from=now-25m&to=now", wait_until="networkidle")
+            page.goto(f"{graf}{ruta}?orgId=1&from=now-25m&to=now", wait_until="networkidle")
             page.wait_for_timeout(12000)
             foto(page, "30b_grafana_dashboard_completo")
             with open(f"{OUT}/grafana-console.txt", "w") as f:
