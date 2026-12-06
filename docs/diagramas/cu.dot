@@ -1,0 +1,30 @@
+digraph CU {
+  graph [rankdir=LR, fontname="Liberation Sans", nodesep=0.18, ranksep=1.1, dpi=200, pad=0.3];
+  node [fontname="Liberation Sans", fontsize=10];
+  edge [arrowhead=none, color="#4A5568", fontname="Liberation Sans"];
+  op [label="Operador\nde piso", shape=none, image="", fontsize=11];
+  sup [label="Supervisora", shape=none, fontsize=11];
+  adm [label="Administrador", shape=none, fontsize=11];
+  mon [label="Monitoreo\n(Prometheus /\nAlertmanager)", shape=box, style="rounded,dashed", fontsize=10];
+  subgraph cluster_s { label="Sistema RentaMax"; fontname="Liberation Sans"; fontsize=12; style=rounded; color="#1B2A4A";
+    node [shape=ellipse, style=filled, fillcolor="#EEF2F8", color="#1B2A4A"];
+    cu1 [label="CU01 Iniciar sesión\n(JWT, bloqueo 5 intentos)"];
+    cu2 [label="CU02 Consultar dashboard\ny alertas"];
+    cu3 [label="CU03 Consultar inventario"];
+    cu4 [label="CU04 Registrar equipo"];
+    cu5 [label="CU05 Registrar alquiler"];
+    cu6 [label="CU06 Registrar devolución\n(cálculo de mora)"];
+    cu7 [label="CU07 Reportar incidente"];
+    cu8 [label="CU08 Gestionar incidente\n(asignar, resolver, SLA)"];
+    cu9 [label="CU09 Confirmar o reabrir\nsolución"];
+    cu10 [label="CU10 Ver DNI completo"];
+    cu11 [label="CU11 Revisar bitácora\nde seguridad"];
+    cu12 [label="CU12 Crear ticket\nautomático por alerta"];
+  }
+  op -> {cu1 cu2 cu3 cu5 cu6 cu7 cu9};
+  sup -> {cu4 cu8 cu10};
+  adm -> {cu11 cu8};
+  mon -> cu12;
+  sup -> op [arrowhead=empty, style=solid, label=" hereda", fontsize=8, constraint=false];
+  adm -> sup [arrowhead=empty, style=solid, label=" hereda", fontsize=8, constraint=false];
+}

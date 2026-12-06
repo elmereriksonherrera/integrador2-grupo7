@@ -13,7 +13,7 @@ export function HydrateStore() {
       setHydrated();
     };
     const unsub = useRentaStore.persist.onFinishHydration(finish);
-    void useRentaStore.persist.rehydrate().then(finish);
+    void Promise.resolve(useRentaStore.persist.rehydrate()).then(finish);
     return () => {
       unsub();
     };

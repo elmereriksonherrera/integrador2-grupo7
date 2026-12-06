@@ -52,6 +52,11 @@ public class SecurityConfig {
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/**", "/api/health", "/error").permitAll()
+                        // Webhook de Alertmanager: se autentica con su propio token (AlertaWebhookController)
+                        .requestMatchers("/api/monitoreo/alertas").permitAll()
+                        // Sondas para el balanceador y metricas para Prometheus. En produccion (Render) solo se
+                        // expone "health"; prometheus se habilita en la red interna de Docker (ACTUATOR_EXPOSE).
+                        .requestMatchers("/actuator/health/**", "/actuator/prometheus", "/actuator/info").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMINISTRADOR")
                         .anyRequest().authenticated())
                 .exceptionHandling(ex -> ex
@@ -84,7 +89,8 @@ public class SecurityConfig {
             config.setAllowedOriginPatterns(pat);
         }
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
-        config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Request-Id"));
+        config.setExposedHeaders(List.of("X-Request-Id", "X-Instancia"));
         config.setMaxAge(3600L);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/api/**", config);

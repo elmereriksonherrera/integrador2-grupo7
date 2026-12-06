@@ -1,11 +1,11 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { AppShell } from "@/components/AppShell";
 import { RequireRole } from "@/components/RequireRole";
 import { Button } from "@/components/ui/button";
 import { Input, SelectInput } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { CATEGORIAS, type Categoria, useRentaStore } from "@/lib/rentamax/store";
+import { useRentaStore } from "@/lib/rentamax/store";
 
 export const Route = createFileRoute("/_app/inventario/nuevo")({
   component: NuevoEquipoPage,
@@ -21,23 +21,32 @@ function NuevoEquipoPage() {
 
 function NuevoEquipoForm() {
   const addEquipo = useRentaStore((s) => s.addEquipo);
-  const nextEquipo = useRentaStore((s) => s.nextEquipo);
+  const categorias = useRentaStore((s) => s.categorias);
+  const refresh = useRentaStore((s) => s.refresh);
   const navigate = useNavigate();
   const [nombre, setNombre] = useState("");
-  const [categoria, setCategoria] = useState<Categoria | "">("");
+  const [categoria, setCategoria] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (categorias.length === 0) void refresh();
+  }, [categorias.length, refresh]);
   const [tarifa, setTarifa] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
 
-  function onSubmit(e: FormEvent) {
+  async function onSubmit(e: FormEvent) {
     e.preventDefault();
+    if (saving) return;
     setError(null);
+    setSaving(true);
     const tarifaDia = Number(tarifa.replace(",", "."));
-    const result = addEquipo({
+    const result = await addEquipo({
       nombre,
-      categoria: categoria as Categoria,
+      categoriaId: Number(categoria),
       tarifaDia,
     });
+    setSaving(false);
     if (!result.ok) {
       setError(result.error);
       return;
@@ -48,7 +57,7 @@ function NuevoEquipoForm() {
     }, 700);
   }
 
-  const preview = `EQ-${String(nextEquipo).padStart(3, "0")}`;
+  const preview = "Automático (EQ-…)";
 
   return (
     <AppShell title="Registrar equipo">
@@ -57,7 +66,7 @@ function NuevoEquipoForm() {
         className="mx-auto max-w-2xl rounded-[18px] bg-surface p-5 shadow-card sm:p-7"
       >
         <p className="text-sm text-muted">
-          El código se genera automáticamente al guardar.
+          El código lo genera el servidor al guardar y el equipo queda registrado en la base de datos.
         </p>
         {error ? (
           <div role="alert" className="mt-4 rounded-[12px] bg-danger-soft px-3.5 py-3 text-sm font-medium text-danger">
@@ -88,13 +97,13 @@ function NuevoEquipoForm() {
               id="categoria"
               className="mt-1.5"
               value={categoria}
-              onChange={(e) => setCategoria(e.target.value as Categoria)}
+              onChange={(e) => setCategoria(e.target.value)}
               required
             >
               <option value="">Seleccione…</option>
-              {CATEGORIAS.map((c) => (
-                <option key={c} value={c}>
-                  {c}
+              {categorias.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.nombre}
                 </option>
               ))}
             </SelectInput>
@@ -125,7 +134,9 @@ function NuevoEquipoForm() {
           <Button variant="outline" asChild>
             <Link to="/inventario">Cancelar</Link>
           </Button>
-          <Button type="submit">Guardar equipo</Button>
+          <Button type="submit" disabled={saving}>
+            {saving ? "Guardando…" : "Guardar equipo"}
+          </Button>
         </div>
       </form>
     </AppShell>

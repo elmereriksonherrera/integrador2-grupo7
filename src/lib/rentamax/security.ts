@@ -15,7 +15,9 @@ export const PERMISSIONS = {
   dni_completo: ["Supervisora", "Administrador"],
   kpis_completos: ["Supervisora", "Administrador"],
   seguridad: ["Administrador"],
-  demo_reset: ["Administrador"],
+  sincronizar: ["Operador", "Supervisora", "Administrador"],
+  incidentes: ["Operador", "Supervisora", "Administrador"],
+  incidentes_gestion: ["Supervisora", "Administrador"],
   ayuda: ["Operador", "Supervisora", "Administrador"],
 } as const;
 
@@ -37,14 +39,18 @@ export function roleSummary(rol: Rol) {
     return "Registra alquileres y devoluciones. Consulta inventario. No da de alta equipos ni ve el DNI completo.";
   }
   if (rol === "Supervisora") {
-    return "Opera el local, da de alta equipos y ve indicadores y DNI. No restablece la demo ni ve la bitácora de seguridad.";
+    return "Opera el local, da de alta equipos, ve indicadores y DNI completo, y atiende incidentes (soporte N2). No ve la bitácora de seguridad.";
   }
-  return "Acceso total: inventario, operación, bitácora de seguridad y restablecer datos de demostración.";
+  return "Acceso total: inventario, operación, gestión de incidentes (soporte N3) y bitácora de seguridad.";
 }
 
+/**
+ * Una sola pasada que elimina los caracteres peligrosos (< > " ' ` \\). Corrige la alerta #1 de CodeQL
+ * ("Incomplete multi-character sanitization"): ya no se intenta quitar etiquetas completas con una
+ * expresion que podia dejar fragmentos. React escapa la salida y el backend vuelve a validar (@Pattern).
+ */
 export function sanitizeText(input: string, max = 120) {
   return input
-    .replace(/<[^>]*>/g, "")
     .replace(/[<>"'`\\]/g, "")
     .replace(/\s+/g, " ")
     .trim()
@@ -56,6 +62,8 @@ export function sanitizeName(input: string) {
 }
 
 export function maskDni(dni: string) {
+  // Si el servidor ya lo envio enmascarado (rol sin VER_DOC_COMPLETO), se muestra tal cual.
+  if (dni.includes("*")) return dni;
   const d = dni.replace(/\D/g, "");
   if (d.length !== 8) return "********";
   return `${d.slice(0, 2)}****${d.slice(6)}`;

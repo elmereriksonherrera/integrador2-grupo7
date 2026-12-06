@@ -57,6 +57,68 @@ jobs:
       - name: Build de la imagen multi-etapa
         run: docker build -t rentamax-backend:ci ./backend
 
+  integracion:
+    name: Integración de 3 capas (API real + MySQL 8 + pruebas end-to-end)
+    runs-on: ubuntu-latest
+    needs: backend
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root-ci
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd "mysqladmin ping -uroot -proot-ci" --health-interval 5s --health-retries 30
+    env:
+      MYSQL: mysql -h 127.0.0.1 -P 3306 -uroot -proot-ci
+      OPERADOR_EMAIL: carlos.mendoza@rentamax.pe
+      SUPERVISOR_EMAIL: ana.silva@rentamax.pe
+      ADMIN_EMAIL: admin@rentamax.pe
+      API: http://localhost:8080
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Secretos efímeros de la ejecución (no se guardan)
+        run: |
+          for v in OPERADOR_PASS SUPERVISOR_PASS ADMIN_PASS ALERT_WEBHOOK_TOKEN; do
+            val=$(openssl rand -hex 12); echo "::add-mask::$val"; echo "$v=$val" >> "$GITHUB_ENV"
+          done
+          k=$(openssl rand -base64 48 | tr -d '\n'); echo "::add-mask::$k"; echo "JWT_SECRET=$k" >> "$GITHUB_ENV"
+          k=$(openssl rand -base64 32 | tr -d '\n'); echo "::add-mask::$k"; echo "DATA_ENCRYPTION_KEY=$k" >> "$GITHUB_ENV"
+
+      - name: Base de datos v2 (esquema + migración + datos)
+        run: ./ops/ci/preparar-bd-ci.sh
+
+      - name: Compilar y arrancar el backend
+        working-directory: backend
+        env:
+          DB_URL: jdbc:mysql://127.0.0.1:3306/rentamax?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+          DB_USER: root
+          DB_PASSWORD: root-ci
+          CORS_ORIGINS: http://localhost:5173
+          ACTUATOR_EXPOSE: health,info,prometheus
+        run: |
+          chmod +x mvnw && ./mvnw -B -q -DskipTests package
+          nohup java -jar target/rentamax-backend.jar > ../backend.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:8080/api/health && break; sleep 2; done
+          curl -sf http://localhost:8080/api/health
+
+      - name: Pruebas end-to-end (seguridad, inventario, alquiler, devolución, incidentes, webhook)
+        run: REPORTE=$GITHUB_STEP_SUMMARY ./ops/scripts/prueba-api.sh
+
+      - name: Métricas Prometheus expuestas
+        run: |
+          curl -s http://localhost:8080/actuator/prometheus | grep -E '^(rentamax_|http_server_requests_seconds_count)' | head -20
+
+      - name: Log del backend (si falla)
+        if: failure()
+        run: tail -n 200 backend.log
+
   frontend:
     name: Front-end - compilación (bloqueante) y calidad (informativa)
     runs-on: ubuntu-latest
@@ -76,16 +138,15 @@ jobs:
       - name: Compilar el front (vite build)
         run: npm run build:dev
 
-      # Deuda técnica registrada (no bloquea hasta corregirla): 1 error de tipos en HydrateStore.tsx,
-      # 1 error de lint (no-empty) en client.server.ts y 7 pruebas de la plantilla grok-pwa
-      # que aún esperan el nombre original de la app.
-      - name: Verificar tipos (informativo)
-        continue-on-error: true
+      # Proyecto final: la deuda de tipos (HydrateStore.tsx) y de lint (client.server.ts) quedó corregida,
+      # así que estos pasos ahora SÍ bloquean.
+      - name: Verificar tipos
         run: npm run typecheck
 
-      - name: Lint (informativo)
-        continue-on-error: true
+      - name: Lint
         run: npm run lint
+
+      # Deuda registrada: 7 pruebas de la plantilla grok-pwa esperan el nombre original de la app.
 
       - name: Pruebas del front (informativo)
         continue-on-error: true

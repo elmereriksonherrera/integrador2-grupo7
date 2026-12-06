@@ -1,0 +1,103 @@
+# =====================================================================================
+# Reglas de alerta de RentaMax. Buenas prácticas de la Sesión 30:
+#  - ventanas sostenidas ("for"), nunca un pico de 1 segundo
+#  - dos niveles: warning (atender en horario) y critical (ticket P1 automático)
+#  - cada alerta trae su runbook (pasos de solución) en las anotaciones
+# Golden Signals: latencia, tráfico, errores y saturación.
+# =====================================================================================
+groups:
+  - name: rentamax-disponibilidad
+    rules:
+      - alert: InstanciaApiCaida
+        expr: up{job="rentamax-api"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Réplica {{ $labels.instance }} de la API no responde"
+          description: "Prometheus no puede leer las métricas de {{ $labels.instance }} hace más de 30 s. El balanceador la saca del pool; el servicio sigue con las otras réplicas."
+          runbook: "docs/operacion/runbooks.md#instanciaapicaida"
+
+      - alert: ServicioNoDisponible
+        expr: probe_success{job="blackbox-local"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "RentaMax no responde a través del balanceador"
+          description: "La sonda sintética a /api/health por Nginx falla hace 1 minuto: los usuarios no pueden trabajar."
+          runbook: "docs/operacion/runbooks.md#servicionodisponible"
+
+      - alert: ProduccionNoDisponible
+        expr: probe_success{job="blackbox-produccion"} == 0
+        for: 3m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Producción ({{ $labels.instance }}) no responde"
+          description: "La sonda externa a producción falla hace 3 minutos (Render/Aiven/Vercel)."
+          runbook: "docs/operacion/runbooks.md#produccionnodisponible"
+
+  - name: rentamax-golden-signals
+    rules:
+      - record: rentamax:http_error_ratio:5m
+        expr: |
+          (sum(rate(http_server_requests_seconds_count{job="rentamax-api",status=~"5..",uri!~"/actuator.*"}[5m])) or vector(0))
+          /
+          clamp_min(sum(rate(http_server_requests_seconds_count{job="rentamax-api",uri!~"/actuator.*"}[5m])), 0.001)
+
+      - record: rentamax:http_latency_p95:5m
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(http_server_requests_seconds_bucket{job="rentamax-api",uri!~"/actuator.*"}[5m])))
+
+      # Regla del docente (Sesión 30): errores 500 > 5 % durante 5 minutos -> ticket P1
+      - alert: ErroresHttp5xxAltos
+        expr: rentamax:http_error_ratio:5m > 0.05
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Más del 5 % de las peticiones terminan en error 5xx"
+          description: "Tasa de errores 5xx = {{ $value | humanizePercentage }} en los últimos 5 minutos."
+          runbook: "docs/operacion/runbooks.md#erroreshttp5xxaltos"
+
+      - alert: LatenciaP95Alta
+        expr: rentamax:http_latency_p95:5m > 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "La latencia p95 supera el SLA de 1 s"
+          description: "p95 = {{ $value | humanizeDuration }} sostenido 5 minutos."
+          runbook: "docs/operacion/runbooks.md#latenciap95alta"
+
+      - alert: CpuAlta
+        expr: process_cpu_usage{job="rentamax-api"} > 0.85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "CPU de {{ $labels.instance }} sobre 85 % por 5 minutos"
+          description: "Uso de CPU = {{ $value | humanizePercentage }}."
+          runbook: "docs/operacion/runbooks.md#cpualta"
+
+      - alert: MemoriaHeapAlta
+        expr: sum by (instance) (jvm_memory_used_bytes{area="heap"}) / sum by (instance) (jvm_memory_max_bytes{area="heap"} > 0) > 0.90
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Memoria heap de {{ $labels.instance }} sobre 90 %"
+          description: "Uso de heap = {{ $value | humanizePercentage }}."
+          runbook: "docs/operacion/runbooks.md#memoriaheapalta"
+
+      - alert: PoolConexionesSaturado
+        expr: max by (instance) (hikaricp_connections_pending{job="rentamax-api"}) > 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Peticiones esperando conexión a la base de datos en {{ $labels.instance }}"
+          description: "El pool HikariCP (10 conexiones) está agotado: hay {{ $value }} hilos esperando."
+          runbook: "docs/operacion/runbooks.md#poolconexionessaturado"

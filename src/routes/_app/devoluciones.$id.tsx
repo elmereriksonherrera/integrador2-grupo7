@@ -38,12 +38,16 @@ function DevolucionPage() {
   const [observaciones, setObservaciones] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const syncing = useRentaStore((s) => s.syncing);
 
   if (!alquiler || !equipo) {
     return (
       <AppShell title="Registrar devolución">
         <div className="rounded-[18px] bg-surface p-8 text-center shadow-card">
-          <p className="font-semibold text-ink">No se encontró el alquiler.</p>
+          <p className="font-semibold text-ink">
+            {syncing ? "Cargando datos del servidor…" : "No se encontró el alquiler."}
+          </p>
           <Button asChild className="mt-4">
             <Link to="/devoluciones">Volver al listado</Link>
           </Button>
@@ -58,14 +62,17 @@ function DevolucionPage() {
   const late = daysLate(rental.fin);
   const closed = rental.estado === "cerrado";
 
-  function onSubmit(e: FormEvent) {
+  async function onSubmit(e: FormEvent) {
     e.preventDefault();
+    if (saving) return;
     setError(null);
-    const result = devolver({
+    setSaving(true);
+    const result = await devolver({
       alquilerId: rental.id,
       condicion,
       observaciones,
     });
+    setSaving(false);
     if (!result.ok) {
       setError(result.error);
       return;
@@ -127,7 +134,8 @@ function DevolucionPage() {
           </dl>
           {late > 0 && !closed ? (
             <p className="mt-4 rounded-[12px] bg-danger-soft px-3.5 py-3 text-sm font-medium text-danger">
-              Atrasado {late} {late === 1 ? "día" : "días"} respecto a la fecha de fin.
+              Atrasado {late} {late === 1 ? "día" : "días"} respecto a la fecha de fin. Mora
+              estimada: {formatSoles(late * gear.tarifaDia)} (la calcula y guarda el servidor).
             </p>
           ) : null}
           {closed ? (
@@ -209,7 +217,7 @@ function DevolucionPage() {
             <Button variant="outline" asChild>
               <Link to="/devoluciones">Cancelar</Link>
             </Button>
-            <Button type="submit" disabled={closed}>
+            <Button type="submit" disabled={closed || saving}>
               {condicion === "bueno"
                 ? "Devolver sin observaciones"
                 : "Registrar devolución"}

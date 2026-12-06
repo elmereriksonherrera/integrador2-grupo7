@@ -2,6 +2,9 @@ package pe.utp.rentamax.model;
 
 import jakarta.persistence.*;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
+
 /**
  * Entidad de la tabla "equipo". El estado se restringe en la BD con un CHECK
  * (DISPONIBLE, ALQUILADO, MANTENIMIENTO, BAJA) y tambien se valida en el DTO:
@@ -34,6 +37,17 @@ public class Equipo {
     @Column(name = "stock_minimo", nullable = false)
     private Integer stockMinimo;
 
+    /** Tarifa diaria en soles (v2). La calcula el servidor para el total del alquiler. */
+    @Column(name = "tarifa_dia", nullable = false, precision = 8, scale = 2)
+    private BigDecimal tarifaDia = BigDecimal.ZERO;
+
+    @Column(name = "registrado_en", nullable = false)
+    private LocalDate registradoEn;
+
+    /** Fecha en que el equipo entro a mantenimiento (alerta a los 7 dias). */
+    @Column(name = "mantenimiento_desde")
+    private LocalDate mantenimientoDesde;
+
     public Equipo() { }
 
     public Integer getId() { return id; }
@@ -49,4 +63,10 @@ public class Equipo {
     public void setStockDisponible(Integer stockDisponible) { this.stockDisponible = stockDisponible; }
     public Integer getStockMinimo() { return stockMinimo; }
     public void setStockMinimo(Integer stockMinimo) { this.stockMinimo = stockMinimo; }
+    public BigDecimal getTarifaDia() { return tarifaDia; }
+    public void setTarifaDia(BigDecimal tarifaDia) { this.tarifaDia = tarifaDia; }
+    public LocalDate getRegistradoEn() { return registradoEn; }
+    public void setRegistradoEn(LocalDate registradoEn) { this.registradoEn = registradoEn; }
+    public LocalDate getMantenimientoDesde() { return mantenimientoDesde; }
+    public void setMantenimientoDesde(LocalDate mantenimientoDesde) { this.mantenimientoDesde = mantenimientoDesde; }
 }

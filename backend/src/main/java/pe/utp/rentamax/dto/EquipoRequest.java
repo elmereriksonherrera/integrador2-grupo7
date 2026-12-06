@@ -2,12 +2,15 @@ package pe.utp.rentamax.dto;
 
 import jakarta.validation.constraints.*;
 
+import java.math.BigDecimal;
+
 /**
  * DTO de entrada para crear/actualizar un equipo. Las anotaciones validan en el back-end
  * (defensa contra XSS e inyecciones): si algo no cumple, se responde 400 antes de tocar la BD.
+ * v2: el codigo es opcional (si no llega, el servidor genera EQ-NNN), se agrega la tarifa diaria
+ * y el estado/stock toman valores por defecto (DISPONIBLE, 1, 0).
  */
 public record EquipoRequest(
-        @NotBlank(message = "El codigo es obligatorio")
         @Pattern(regexp = "^[A-Z]{2,4}-\\d{3,6}$", message = "Formato de codigo invalido (ej. EQ-001)")
         String codigo,
 
@@ -19,16 +22,18 @@ public record EquipoRequest(
         @NotNull(message = "La categoria es obligatoria")
         Integer categoriaId,
 
-        @NotBlank(message = "El estado es obligatorio")
         @Pattern(regexp = "^(DISPONIBLE|ALQUILADO|MANTENIMIENTO|BAJA)$",
                  message = "Estado invalido (DISPONIBLE, ALQUILADO, MANTENIMIENTO o BAJA)")
         String estado,
 
-        @NotNull(message = "El stock disponible es obligatorio")
         @Min(value = 0, message = "El stock no puede ser negativo")
         Integer stockDisponible,
 
-        @NotNull(message = "El stock minimo es obligatorio")
         @Min(value = 0, message = "El stock minimo no puede ser negativo")
-        Integer stockMinimo
+        Integer stockMinimo,
+
+        @DecimalMin(value = "0.00", message = "La tarifa no puede ser negativa")
+        @DecimalMax(value = "9999.99", message = "La tarifa diaria excede el maximo permitido")
+        @Digits(integer = 4, fraction = 2, message = "Tarifa con maximo 2 decimales")
+        BigDecimal tarifaDia
 ) { }

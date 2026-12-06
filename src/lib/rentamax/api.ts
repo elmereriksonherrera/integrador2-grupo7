@@ -148,3 +148,97 @@ export function nameFromEmail(email: string) {
     .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase());
   return words.length ? words.join(" ") : email;
 }
+
+// ---------------------------------------------------------------------------------------------
+// Proyecto Final: inventario, alquileres, devoluciones e incidentes viven en MySQL (no en el navegador).
+// ---------------------------------------------------------------------------------------------
+
+export type ApiEquipo = {
+  id: number;
+  codigo: string;
+  nombre: string;
+  categoriaId: number;
+  categoria: string;
+  estado: "DISPONIBLE" | "ALQUILADO" | "MANTENIMIENTO" | "BAJA";
+  tarifaDia: number;
+  registradoEn: string;
+  mantenimientoDesde: string | null;
+};
+
+export type ApiCategoria = { id: number; nombre: string };
+
+export type ApiAlquiler = {
+  id: number;
+  codigo: string;
+  equipoId: number;
+  equipoCodigo: string;
+  equipoNombre: string;
+  clienteNombre: string;
+  clienteDni: string;
+  inicio: string;
+  fin: string;
+  dias: number;
+  total: number;
+  estado: "ACTIVO" | "ATRASADO" | "DEVUELTO" | "CANCELADO";
+  creadoEn: string;
+  registradoPor: string;
+  devueltoEn: string | null;
+  condicion: "BUENO" | "DANADO" | "PERDIDO" | null;
+  observaciones: string | null;
+  mora: number | null;
+};
+
+export type ApiTicketEvento = { fecha: string; actor: string; accion: string; detalle: string | null };
+
+export type ApiTicket = {
+  id: number;
+  codigo: string;
+  titulo: string;
+  descripcion: string;
+  modulo: string;
+  impacto: "ALTO" | "MEDIO" | "BAJO";
+  urgencia: "ALTA" | "MEDIA" | "BAJA";
+  prioridad: "P1" | "P2" | "P3" | "P4";
+  prioridadNombre: string;
+  nivelSoporte: string;
+  estado: "ABIERTO" | "EN_PROGRESO" | "RESUELTO" | "CERRADO";
+  estadoNombre: string;
+  origen: "USUARIO" | "MONITOREO";
+  reportadoPor: string;
+  asignadoA: string | null;
+  asignadoAId: number | null;
+  solucion: string | null;
+  creadoEn: string;
+  primeraRespuesta: string | null;
+  resueltoEn: string | null;
+  cerradoEn: string | null;
+  venceRespuesta: string;
+  venceResolucion: string;
+  slaRespuestaCumplido: boolean | null;
+  slaResolucionCumplido: boolean | null;
+  minutosResolucion: number | null;
+  historial: ApiTicketEvento[];
+};
+
+export type ApiUsuario = { id: number; nombre: string; email: string; rol: string };
+
+/** Mensaje legible a partir de la respuesta de error del API ({status, error, campos}). */
+export function errorMessage(res: ApiResult, fallback: string) {
+  if (res.status === 401) return "Su sesión venció. Inicie sesión de nuevo.";
+  if (res.status === 403) return "Su rol no tiene permiso para esta acción.";
+  const body = res.body as { error?: string; campos?: Record<string, string> } | null;
+  const campo = body?.campos ? Object.values(body.campos)[0] : undefined;
+  return campo ?? body?.error ?? fallback;
+}
+
+/** Llama al API y devuelve el cuerpo tipado o lanza ApiError con un mensaje para el usuario. */
+export async function apiCall<T>(
+  path: string,
+  token: string,
+  options: { method?: string; body?: unknown } = {},
+  fallback = "No se pudo completar la operación.",
+): Promise<T> {
+  const res = await apiRequest(path, { ...options, token });
+  if (!res.ok) throw new ApiError(res.status, errorMessage(res, fallback));
+  return res.body as T;
+}

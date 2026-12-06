@@ -1,0 +1,53 @@
+# Prometheus: modelo PULL (él consulta a las réplicas cada 15 s, sin sobrecargar la aplicación)
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    sistema: rentamax
+
+rule_files:
+  - /etc/prometheus/alertas.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+scrape_configs:
+  # Métricas de cada réplica de la API (Spring Boot Actuator + Micrometer)
+  - job_name: rentamax-api
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["api1:9091", "api2:9091", "api3:9091"]
+
+  # Monitoreo sintético (caja negra): ¿responde el servicio como lo ve un usuario?
+  - job_name: blackbox-local
+    metrics_path: /probe
+    params:
+      module: [http_2xx_json]
+    static_configs:
+      - targets: ["http://nginx/api/health"]
+    relabel_configs: &blackbox_relabel
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox:9115
+
+  # Producción real en la nube (Render + Aiven) — comprueba disponibilidad desde fuera
+  - job_name: blackbox-produccion
+    scrape_interval: 60s
+    scrape_timeout: 55s
+    metrics_path: /probe
+    params:
+      module: [http_2xx_json]
+    static_configs:
+      - targets:
+          - https://rentamax-backend.onrender.com/api/health
+          - https://integrador2-grupo7.vercel.app
+    relabel_configs: *blackbox_relabel
+
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]

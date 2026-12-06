@@ -1,0 +1,59 @@
+name: Migrar base de datos a v2 (Aiven)
+
+# Gestión del cambio (cambio NORMAL con plan de reversión). Ejecución MANUAL y UNA sola vez,
+# ANTES de fusionar el PR del Proyecto Final: el backend v1.0.0 usa ddl-auto=validate y no arranca
+# sin las columnas y tablas nuevas.
+#   1) Respaldo previo cifrado (plan de reversión) guardado como artefacto.
+#   2) migracion_v1_a_v2.sql + seed_v2.sql.
+#   3) Verificación de conteos.
+# Rollback: restaurar el artefacto "respaldo-pre-migracion" con ops/backup/restaurar.sh.
+# Secretos: AIVEN_DB_HOST, AIVEN_DB_PORT, AIVEN_DB_USER, AIVEN_DB_PASSWORD, BACKUP_PASSPHRASE
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmar:
+        description: 'Escriba MIGRAR para confirmar'
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  migrar:
+    name: Respaldo previo + migración v2
+    runs-on: ubuntu-latest
+    if: inputs.confirmar == 'MIGRAR'
+    env:
+      MYSQL_PWD: ${{ secrets.AIVEN_DB_PASSWORD }}
+      MYSQL_HOST: ${{ secrets.AIVEN_DB_HOST }}
+      MYSQL_PORT: ${{ secrets.AIVEN_DB_PORT }}
+      MYSQL_USER: ${{ secrets.AIVEN_DB_USER }}
+      MYSQL_SSL_MODE: REQUIRED
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verificar secretos
+        run: |
+          for v in MYSQL_HOST MYSQL_PORT MYSQL_USER MYSQL_PWD BACKUP_PASSPHRASE; do
+            if [ -z "${!v}" ]; then echo "::error::Falta el secreto para $v"; exit 1; fi
+          done
+      - name: Cliente MySQL
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq mysql-client
+      - name: Respaldo previo (plan de reversión)
+        run: DESTINO=respaldo ./ops/backup/respaldo.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: respaldo-pre-migracion
+          path: respaldo/
+          retention-days: 30
+      - name: Migrar a v2
+        run: |
+          M="mysql --host=$MYSQL_HOST --port=$MYSQL_PORT --user=$MYSQL_USER --ssl-mode=REQUIRED"
+          $M < database/migracion_v1_a_v2.sql
+          $M < database/seed_v2.sql
+      - name: Verificar
+        run: |
+          M="mysql --host=$MYSQL_HOST --port=$MYSQL_PORT --user=$MYSQL_USER --ssl-mode=REQUIRED --table"
+          $M < database/verificacion_conteos.sql
+          $M -e "SELECT codigo, titulo FROM rentamax.ticket; SELECT codigo, tarifa_dia FROM rentamax.equipo;"
