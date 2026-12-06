@@ -1,0 +1,12 @@
+rentamax-20261206-003517.sql.gz.enc: OK
+[restore] Restaurado en rentamax_restore. Conteos:
++------------+-------+
+| tabla      | filas |
++------------+-------+
+| equipo     |    12 |
+| cliente    |     6 |
+| alquiler   |     5 |
+| devolucion |     3 |
+| ticket     |     9 |
+| usuario    |     3 |
++------------+-------+

@@ -1,0 +1,11 @@
+NAME                 IMAGE                            COMMAND                  SERVICE        CREATED         STATUS                   PORTS
+ops-alertmanager-1   prom/alertmanager:v0.27.0        "/bin/alertmanager -…"   alertmanager   9 minutes ago   Up 9 minutes             0.0.0.0:9093->9093/tcp, [::]:9093->9093/tcp
+ops-api1-1           rentamax-backend:local           "java -jar /app/app.…"   api1           9 minutes ago   Up 2 minutes (healthy)   8080/tcp
+ops-api2-1           rentamax-backend:local           "java -jar /app/app.…"   api2           9 minutes ago   Up 6 minutes (healthy)   8080/tcp
+ops-api3-1           rentamax-backend:local           "java -jar /app/app.…"   api3           9 minutes ago   Up 6 minutes (healthy)   8080/tcp
+ops-blackbox-1       prom/blackbox-exporter:v0.25.0   "/bin/blackbox_expor…"   blackbox       9 minutes ago   Up 9 minutes             9115/tcp
+ops-db-backup-1      ops-db-backup                    "/usr/local/bin/bucl…"   db-backup      9 minutes ago   Up 9 minutes             3306/tcp, 33060/tcp
+ops-grafana-1        grafana/grafana:10.4.12          "/run.sh"                grafana        9 minutes ago   Up 9 minutes             0.0.0.0:3000->3000/tcp, [::]:3000->3000/tcp
+ops-mysql-1          mysql:8.0                        "docker-entrypoint.s…"   mysql          9 minutes ago   Up 9 minutes (healthy)   3306/tcp, 33060/tcp
+ops-nginx-1          nginx:1.27-alpine                "/docker-entrypoint.…"   nginx          9 minutes ago   Up 9 minutes             0.0.0.0:8088->80/tcp, [::]:8088->80/tcp
+ops-prometheus-1     prom/prometheus:v2.55.1          "/bin/prometheus --c…"   prometheus     9 minutes ago   Up 9 minutes             0.0.0.0:9090->9090/tcp, [::]:9090->9090/tcp

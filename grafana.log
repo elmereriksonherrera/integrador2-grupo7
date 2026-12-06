@@ -1,0 +1,80 @@
+grafana-1  | logger=migrator t=2026-12-06T05:26:40.842135406Z level=info msg="Executing migration" id="delete acl rules for deleted dashboards and folders"
+grafana-1  | logger=migrator t=2026-12-06T05:26:40.842350609Z level=info msg="Migration successfully executed" id="delete acl rules for deleted dashboards and folders" duration=216.386µs
+grafana-1  | logger=migrator t=2026-12-06T05:26:40.997865475Z level=info msg="Executing migration" id="add dashboard_uid column to alert_rule"
+grafana-1  | logger=migrator t=2026-12-06T05:26:40.999932984Z level=info msg="Migration successfully executed" id="add dashboard_uid column to alert_rule" duration=2.065196ms
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.004257978Z level=info msg="Executing migration" id="add index in alert_rule on org_id, dashboard_uid and panel_id columns"
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.004888886Z level=info msg="Migration successfully executed" id="add index in alert_rule on org_id, dashboard_uid and panel_id columns" duration=631.069µs
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.075001049Z level=warn msg="Skipping migration: Already executed, but not recorded in migration log" id="drop unique orgID index on alert_configuration if exists"
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.098619947Z level=info msg="Executing migration" id="clone move dashboard alerts to unified alerting"
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.098860529Z level=info msg="Migration successfully executed" id="clone move dashboard alerts to unified alerting" duration=240.752µs
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.148253545Z level=info msg="Executing migration" id="update dashboard_uid and panel_id from existing annotations"
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.148415639Z level=info msg="Migration successfully executed" id="update dashboard_uid and panel_id from existing annotations" duration=162.484µs
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.229370307Z level=info msg="Executing migration" id="dashboard permissions"
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.229696277Z level=info msg="Migration successfully executed" id="dashboard permissions" duration=325.93µs
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.230761559Z level=info msg="Executing migration" id="dashboard permissions uid scopes"
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.231114059Z level=info msg="Migration successfully executed" id="dashboard permissions uid scopes" duration=353.221µs
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.282145549Z level=info msg="Executing migration" id="add provisioning column"
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.285781467Z level=info msg="Migration successfully executed" id="add provisioning column" duration=3.634325ms
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.289050393Z level=info msg="Executing migration" id="create dashboard public config v1"
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.289741682Z level=info msg="Migration successfully executed" id="create dashboard public config v1" duration=691.059µs
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.29076443Z level=info msg="Executing migration" id="drop index UQE_dashboard_public_config_uid - v1"
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.291854269Z level=warn msg="Skipping migration: Already executed, but not recorded in migration log" id="drop index UQE_dashboard_public_config_uid - v1"
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.292881824Z level=info msg="Executing migration" id="drop index IDX_dashboard_public_config_org_id_dashboard_uid - v1"
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.293173483Z level=warn msg="Skipping migration: Already executed, but not recorded in migration log" id="drop index IDX_dashboard_public_config_org_id_dashboard_uid - v1"
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.294491434Z level=info msg="Executing migration" id="Drop old dashboard public config table"
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.295283015Z level=info msg="Migration successfully executed" id="Drop old dashboard public config table" duration=790.779µs
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.29634365Z level=info msg="Executing migration" id="recreate dashboard public config v1"
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.297080868Z level=info msg="Migration successfully executed" id="recreate dashboard public config v1" duration=736.928µs
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.297968523Z level=info msg="Executing migration" id="create index UQE_dashboard_public_config_uid - v1"
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.298670699Z level=info msg="Migration successfully executed" id="create index UQE_dashboard_public_config_uid - v1" duration=701.855µs
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.299842055Z level=info msg="Executing migration" id="create index IDX_dashboard_public_config_org_id_dashboard_uid - v1"
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.300551963Z level=info msg="Migration successfully executed" id="create index IDX_dashboard_public_config_org_id_dashboard_uid - v1" duration=707.904µs
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.302006015Z level=info msg="Executing migration" id="drop index UQE_dashboard_public_config_uid - v2"
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.302642612Z level=info msg="Migration successfully executed" id="drop index UQE_dashboard_public_config_uid - v2" duration=637.278µs
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.303775456Z level=info msg="Executing migration" id="drop index IDX_dashboard_public_config_org_id_dashboard_uid - v2"
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.304354727Z level=info msg="Migration successfully executed" id="drop index IDX_dashboard_public_config_org_id_dashboard_uid - v2" duration=579.121µs
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.30724261Z level=info msg="Executing migration" id="Recreate dashboard public config v2"
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.308209474Z level=info msg="Migration successfully executed" id="Recreate dashboard public config v2" duration=966.353µs
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.309185401Z level=info msg="Executing migration" id="create index UQE_dashboard_public_config_uid - v2"
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.309846065Z level=info msg="Migration successfully executed" id="create index UQE_dashboard_public_config_uid - v2" duration=660.162µs
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.310817736Z level=info msg="Executing migration" id="create index IDX_dashboard_public_config_org_id_dashboard_uid - v2"
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.311415895Z level=info msg="Migration successfully executed" id="create index IDX_dashboard_public_config_org_id_dashboard_uid - v2" duration=598.731µs
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.312492699Z level=info msg="Executing migration" id="create index UQE_dashboard_public_config_access_token - v2"
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.31312494Z level=info msg="Migration successfully executed" id="create index UQE_dashboard_public_config_access_token - v2" duration=632.161µs
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.314342917Z level=info msg="Executing migration" id="Rename table dashboard_public_config to dashboard_public - v2"
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.323904556Z level=info msg="Migration successfully executed" id="Rename table dashboard_public_config to dashboard_public - v2" duration=9.561769ms
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.335407293Z level=info msg="Executing migration" id="delete orphaned public dashboards"
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.33559113Z level=info msg="Migration successfully executed" id="delete orphaned public dashboards" duration=184.358µs
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.369960854Z level=info msg="Executing migration" id="admin only folder/dashboard permission"
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.370287625Z level=info msg="Migration successfully executed" id="admin only folder/dashboard permission" duration=326.961µs
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.475279454Z level=info msg="Executing migration" id="Sync dashboard and folder table"
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.475690272Z level=info msg="Migration successfully executed" id="Sync dashboard and folder table" duration=409.185µs
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.506548195Z level=info msg="Executing migration" id="Add folder_uid for dashboard"
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.511475585Z level=info msg="Migration successfully executed" id="Add folder_uid for dashboard" duration=4.922563ms
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.51346731Z level=info msg="Executing migration" id="Populate dashboard folder_uid column"
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.514189817Z level=info msg="Migration successfully executed" id="Populate dashboard folder_uid column" duration=724.229µs
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.515483672Z level=info msg="Executing migration" id="Add unique index for dashboard_org_id_folder_uid_title"
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.515522521Z level=info msg="Migration successfully executed" id="Add unique index for dashboard_org_id_folder_uid_title" duration=39.83µs
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.516787703Z level=info msg="Executing migration" id="Delete unique index for dashboard_org_id_folder_id_title"
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.517684842Z level=info msg="Migration successfully executed" id="Delete unique index for dashboard_org_id_folder_id_title" duration=896.318µs
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.518861191Z level=info msg="Executing migration" id="Delete unique index for dashboard_org_id_folder_uid_title"
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.518909334Z level=info msg="Migration successfully executed" id="Delete unique index for dashboard_org_id_folder_uid_title" duration=88.453µs
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.520151882Z level=info msg="Executing migration" id="Add unique index for dashboard_org_id_folder_uid_title_is_folder"
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.521063693Z level=info msg="Migration successfully executed" id="Add unique index for dashboard_org_id_folder_uid_title_is_folder" duration=908.236µs
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.523127156Z level=info msg="Executing migration" id="Restore index for dashboard_org_id_folder_id_title"
+grafana-1  | logger=migrator t=2026-12-06T05:26:41.524091026Z level=info msg="Migration successfully executed" id="Restore index for dashboard_org_id_folder_id_title" duration=963.81µs
+grafana-1  | logger=local.finder t=2026-12-06T05:26:41.624775879Z level=warn msg="Skipping finding plugins as directory does not exist" path=/usr/share/grafana/plugins-bundled
+grafana-1  | logger=ngalert.state.manager t=2026-12-06T05:26:41.648024901Z level=info msg="Running in alternative execution of Error/NoData mode"
+grafana-1  | logger=provisioning.datasources t=2026-12-06T05:26:41.650630008Z level=info msg="inserting datasource from configuration" name=Prometheus uid=prometheus
+grafana-1  | logger=provisioning.datasources t=2026-12-06T05:26:41.657137518Z level=info msg="inserting datasource from configuration" name=Alertmanager uid=alertmanager
+grafana-1  | logger=provisioning.plugins t=2026-12-06T05:26:41.663742056Z level=error msg="Failed to read plugin provisioning files from directory" path=/etc/grafana/provisioning/plugins error="open /etc/grafana/provisioning/plugins: no such file or directory"
+grafana-1  | logger=provisioning.notifiers t=2026-12-06T05:26:41.663768225Z level=error msg="Can't read alert notification provisioning files from directory" path=/etc/grafana/provisioning/notifiers error="open /etc/grafana/provisioning/notifiers: no such file or directory"
+grafana-1  | logger=provisioning.alerting t=2026-12-06T05:26:41.663795646Z level=error msg="can't read alerting provisioning files from directory" path=/etc/grafana/provisioning/alerting error="open /etc/grafana/provisioning/alerting: no such file or directory"
+grafana-1  | logger=provisioning.alerting t=2026-12-06T05:26:41.663801675Z level=info msg="starting to provision alerting"
+grafana-1  | logger=provisioning.alerting t=2026-12-06T05:26:41.663809357Z level=info msg="finished to provision alerting"
+grafana-1  | logger=provisioning.dashboard t=2026-12-06T05:26:41.66903183Z level=info msg="starting to provision dashboards"
+grafana-1  | logger=folder-service t=2026-12-06T05:26:41.671243786Z level=warn msg="failed to parse user ID" namespaceID=user userID=0 error="identifier is not initialized"
+grafana-1  | logger=sqlstore.transactions t=2026-12-06T05:26:41.678210653Z level=info msg="Database locked, sleeping then retrying" error="database is locked" retry=0 code="database is locked"
+grafana-1  | logger=sqlstore.transactions t=2026-12-06T05:26:41.688681809Z level=info msg="Database locked, sleeping then retrying" error="database is locked" retry=1 code="database is locked"
+grafana-1  | logger=provisioning.dashboard t=2026-12-06T05:26:41.720208368Z level=info msg="finished to provision dashboards"
+grafana-1  | logger=live t=2026-12-06T05:35:24.714486632Z level=info msg="Initialized channel handler" channel=grafana/dashboard/uid/rentamax address=grafana/dashboard/uid/rentamax

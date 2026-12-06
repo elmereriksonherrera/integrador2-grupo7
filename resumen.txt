@@ -1,0 +1,4 @@
+Inicio: 2026-12-06T05:25:52Z
+produccion /api/health: HTTP 200 en 0.310280s
+produccion front: HTTP 200 en 0.182276s
+Fin: 2026-12-06T05:36:23Z

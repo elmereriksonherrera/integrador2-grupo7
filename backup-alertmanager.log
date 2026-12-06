@@ -1,0 +1,12 @@
+db-backup-1     | [backup] programado cada 21600s (RPO objetivo = intervalo)
+db-backup-1     | [backup] OK rentamax-20261206-002650.sql.gz.enc tamaño=8.0K duración=0s
+alertmanager-1  | ts=2026-12-06T05:26:40.061Z caller=main.go:181 level=info msg="Starting Alertmanager" version="(version=0.27.0, branch=HEAD, revision=0aa3c2aad14cff039931923ab16b26b7481783b5)"
+alertmanager-1  | ts=2026-12-06T05:26:40.061Z caller=main.go:182 level=info build_context="(go=go1.21.7, platform=linux/amd64, user=root@22cd11f671e9, date=20240228-11:51:20, tags=netgo)"
+alertmanager-1  | ts=2026-12-06T05:26:40.061Z caller=cluster.go:186 level=info component=cluster msg="setting advertise address explicitly" addr=172.18.0.6 port=9094
+alertmanager-1  | ts=2026-12-06T05:26:40.066Z caller=cluster.go:683 level=info component=cluster msg="Waiting for gossip to settle..." interval=2s
+alertmanager-1  | ts=2026-12-06T05:26:40.099Z caller=coordinator.go:113 level=info component=configuration msg="Loading configuration file" file=/etc/alertmanager/alertmanager.yml
+alertmanager-1  | ts=2026-12-06T05:26:40.099Z caller=coordinator.go:126 level=info component=configuration msg="Completed loading of configuration file" file=/etc/alertmanager/alertmanager.yml
+alertmanager-1  | ts=2026-12-06T05:26:40.100Z caller=tls_config.go:313 level=info msg="Listening on" address=[::]:9093
+alertmanager-1  | ts=2026-12-06T05:26:40.100Z caller=tls_config.go:316 level=info msg="TLS is disabled." http2=false address=[::]:9093
+alertmanager-1  | ts=2026-12-06T05:26:42.067Z caller=cluster.go:708 level=info component=cluster msg="gossip not settled" polls=0 before=0 now=1 elapsed=2.00085592s
+alertmanager-1  | ts=2026-12-06T05:26:50.070Z caller=cluster.go:700 level=info component=cluster msg="gossip settled; proceeding" elapsed=10.003986787s
